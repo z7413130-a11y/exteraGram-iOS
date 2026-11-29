@@ -140,7 +140,9 @@ private final class ExteraMotionPreviewController: ViewController {
         self.title = target == .back ? strings.text("Use Back to test the transition", "Нажми «Назад» для проверки") : target.title(strings)
     }
 
-    required init?(coder: NSCoder) { return nil }
+    required init(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
 
     override func loadDisplayNode() {
         self.displayNode = ASDisplayNode()
