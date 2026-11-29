@@ -30,8 +30,8 @@ public struct ExteraTypography: Codable, Equatable {
         return result
     }
 
-    public func font(_ original: UIFont, weight: UIFont.Weight, italic: Bool = false) -> UIFont {
-        let size = original.pointSize * CGFloat(self.normalized.size) / 100
+    public func font(_ original: UIFont, weight: UIFont.Weight, italic: Bool = false, scalesSize: Bool = true) -> UIFont {
+        let size = scalesSize ? original.pointSize * CGFloat(self.normalized.size) / 100 : original.pointSize
         var font: UIFont
         if self.typeface == .telegram && !self.heavier {
             return abs(size - original.pointSize) < 0.01 ? original : original.withSize(size)

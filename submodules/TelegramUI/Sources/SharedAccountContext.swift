@@ -1,3 +1,5 @@
+import AppBundle
+import ExteraSettings
 import Foundation
 import UIKit
 import UserNotifications
@@ -380,7 +382,12 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             self.contactDataManager = nil
         }
         
-        self._currentPresentationData = Atomic(value: initialPresentationDataAndSettings.presentationData)
+        let basePresentation = initialPresentationDataAndSettings.presentationData
+        let initialAppearance = applicationBindings.isMainApp ? ExteraGlobalAppearance() : nil
+        let initialPresentation = initialAppearance.map {
+            basePresentation.withUpdated(theme: basePresentation.theme.withExteraAppearance($0))
+        } ?? basePresentation
+        self._currentPresentationData = Atomic(value: initialPresentation)
         self.currentAutomaticMediaDownloadSettings = initialPresentationDataAndSettings.automaticMediaDownloadSettings
         self.currentAutodownloadSettings = Atomic(value: initialPresentationDataAndSettings.autodownloadSettings)
         self.currentMediaInputSettings = Atomic(value: initialPresentationDataAndSettings.mediaInputSettings)
@@ -395,10 +402,34 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             self.energyUsageSettings = self.currentAutomaticMediaDownloadSettings.energyUsageSettings
         }
         
-        let presentationData: Signal<PresentationData, NoError> = .single(initialPresentationDataAndSettings.presentationData)
+        let basePresentationData: Signal<PresentationData, NoError> = .single(basePresentation)
         |> then(
             updatedPresentationData(accountManager: self.accountManager, applicationInForeground: self.applicationBindings.applicationInForeground, systemUserInterfaceStyle: mainWindow?.systemUserInterfaceStyle ?? .single(.light))
         )
+        let presentationData: Signal<PresentationData, NoError>
+        if let initialAppearance {
+            let appearances = ExteraGlobalAppearance.changes
+            var activePack = initialAppearance.iconPack
+            var previousSourceTheme = basePresentation.theme
+            var previousAppearance = initialAppearance
+            var presentedTheme = initialPresentation.theme
+            presentationData = combineLatest(basePresentationData, appearances)
+            |> deliverOnMainQueue
+            |> map { data, appearance in
+                if activePack != appearance.iconPack {
+                    activePack = appearance.iconPack
+                    setAppBundleIconProvider(activePack.makeBundleIconProvider())
+                }
+                if previousSourceTheme !== data.theme || previousAppearance != appearance {
+                    previousSourceTheme = data.theme
+                    previousAppearance = appearance
+                    presentedTheme = data.theme.withExteraAppearance(appearance)
+                }
+                return data.withUpdated(theme: presentedTheme)
+            }
+        } else {
+            presentationData = basePresentationData
+        }
         self._presentationData.set(presentationData)
         self._automaticMediaDownloadSettings.set(.single(initialPresentationDataAndSettings.automaticMediaDownloadSettings)
         |> then(accountManager.sharedData(keys: [SharedDataKeys.autodownloadSettings, ApplicationSpecificSharedDataKeys.automaticMediaDownloadSettings])
@@ -409,7 +440,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             }
         ))
         
-        self.mediaManager = MediaManagerImpl(accountManager: accountManager, inForeground: applicationBindings.applicationInForeground, presentationData: presentationData)
+        self.mediaManager = MediaManagerImpl(accountManager: accountManager, inForeground: applicationBindings.applicationInForeground, presentationData: self._presentationData.get())
         
         self.mediaManager.overlayMediaManager.updatePossibleEmbeddingItem = { [weak self] item in
             guard let strongSelf = self else {

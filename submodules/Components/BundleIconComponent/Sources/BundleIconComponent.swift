@@ -6,6 +6,7 @@ import Display
 
 public final class BundleIconComponent: Component {
     public let name: String
+    private let generation = getAppBundleIconGeneration()
     public let tintColor: UIColor?
     public let maxSize: CGSize?
     public let scaleFactor: CGFloat
@@ -26,7 +27,7 @@ public final class BundleIconComponent: Component {
     }
     
     public static func ==(lhs: BundleIconComponent, rhs: BundleIconComponent) -> Bool {
-        if lhs.name != rhs.name {
+        if lhs.name != rhs.name || lhs.generation != rhs.generation {
             return false
         }
         if lhs.tintColor != rhs.tintColor {
@@ -55,6 +56,7 @@ public final class BundleIconComponent: Component {
     
     public final class View: UIImageView {
         private var component: BundleIconComponent?
+        private var imageGeneration: UInt64?
         
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -64,31 +66,56 @@ public final class BundleIconComponent: Component {
             fatalError("init(coder:) has not been implemented")
         }
         
+        public override func didMoveToWindow() {
+            super.didMoveToWindow()
+            NotificationCenter.default.removeObserver(self, name: .AppBundleIconsDidChange, object: nil)
+            if self.window != nil {
+                NotificationCenter.default.addObserver(self, selector: #selector(self.iconsChanged(_:)), name: .AppBundleIconsDidChange, object: nil)
+                self.refreshImageIfNeeded()
+            }
+        }
+
+        @objc private func iconsChanged(_ notification: Notification) {
+            self.refreshImageIfNeeded()
+        }
+
+        private func refreshImageIfNeeded() {
+            if let component = self.component, self.imageGeneration != getAppBundleIconGeneration() {
+                self.reloadImage(component)
+            }
+        }
+
+        private func reloadImage(_ component: BundleIconComponent) {
+            self.imageGeneration = getAppBundleIconGeneration()
+            var image: UIImage?
+            if let tintColor = component.tintColor {
+                image = generateTintedImage(image: UIImage(bundleImageName: component.name), color: tintColor, backgroundColor: nil)
+            } else {
+                image = UIImage(bundleImageName: component.name)
+            }
+            if let imageValue = image, let shadowColor = component.shadowColor, component.shadowBlur != 0.0 {
+                image = generateImage(CGSize(width: imageValue.size.width + component.shadowBlur * 2.0, height: imageValue.size.height + component.shadowBlur * 2.0), contextGenerator: { size, context in
+                    context.clear(CGRect(origin: CGPoint(), size: size))
+                    context.setShadow(offset: CGSize(), blur: component.shadowBlur, color: shadowColor.cgColor)
+
+                    if let cgImage = imageValue.cgImage {
+                        context.draw(cgImage, in: CGRect(origin: CGPoint(x: component.shadowBlur, y: component.shadowBlur), size: imageValue.size))
+                    }
+                })
+            }
+            if component.flipHorizontally, let cgImage = image?.cgImage {
+                self.image = UIImage(cgImage: cgImage, scale: image?.scale ?? 0.0, orientation: .upMirrored)
+            } else if component.flipVertically, let cgImage = image?.cgImage {
+                self.image = UIImage(cgImage: cgImage, scale: image?.scale ?? 0.0, orientation: .down)
+            } else {
+                self.image = image
+            }
+        }
+
         func update(component: BundleIconComponent, availableSize: CGSize, transition: ComponentTransition) -> CGSize {
-            if self.component?.name != component.name || self.component?.tintColor != component.tintColor || self.component?.shadowColor != component.shadowColor || self.component?.shadowBlur != component.shadowBlur || self.component?.flipVertically != component.flipVertically {
-                var image: UIImage?
-                if let tintColor = component.tintColor {
-                    image = generateTintedImage(image: UIImage(bundleImageName: component.name), color: tintColor, backgroundColor: nil)
-                } else {
-                    image = UIImage(bundleImageName: component.name)
-                }
-                if let imageValue = image, let shadowColor = component.shadowColor, component.shadowBlur != 0.0 {
-                    image = generateImage(CGSize(width: imageValue.size.width + component.shadowBlur * 2.0, height: imageValue.size.height + component.shadowBlur * 2.0), contextGenerator: { size, context in
-                        context.clear(CGRect(origin: CGPoint(), size: size))
-                        context.setShadow(offset: CGSize(), blur: component.shadowBlur, color: shadowColor.cgColor)
-                        
-                        if let cgImage = imageValue.cgImage {
-                            context.draw(cgImage, in: CGRect(origin: CGPoint(x: component.shadowBlur, y: component.shadowBlur), size: imageValue.size))
-                        }
-                    })
-                }
-                if component.flipHorizontally, let cgImage = image?.cgImage {
-                    self.image = UIImage(cgImage: cgImage, scale: image?.scale ?? 0.0, orientation: .upMirrored)
-                } else if component.flipVertically, let cgImage = image?.cgImage {
-                    self.image = UIImage(cgImage: cgImage, scale: image?.scale ?? 0.0, orientation: .down)
-                } else {
-                    self.image = image
-                }
+            if self.imageGeneration != getAppBundleIconGeneration() || self.component?.name != component.name ||
+                self.component?.flipHorizontally != component.flipHorizontally || self.component?.tintColor != component.tintColor || self.component?.shadowColor != component.shadowColor || self.component?.shadowBlur != component.shadowBlur || self.component?.flipVertically != component.flipVertically {
+                self.reloadImage(component)
             }
             self.component = component
             

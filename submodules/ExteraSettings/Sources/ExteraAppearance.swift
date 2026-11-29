@@ -1,4 +1,5 @@
 import CoreGraphics
+import SwiftSignalKit
 
 public enum ExteraAppearance {
     public static var hidesUnreadCounters: Bool {
@@ -22,6 +23,62 @@ public enum ExteraAppearance {
     public static var stickerScale: CGFloat {
         let value = ExteraSettingsStore.shared.value(for: ExteraPreferences.stickerSize)
         return CGFloat(1 + (min(20, max(4, value)) - 12) / 24)
+    }
+}
+
+/// Preferences that affect shared presentation data or resources on open screens.
+public struct ExteraGlobalAppearance: Equatable {
+    public let style: ExteraSurfaceStyle
+    public let geometry: ExteraGeometry
+    public let typography: ExteraTypography
+    public let iconPack: ExteraIconPack
+    public let sectionRadius: CGFloat?
+    public let avatarRadius: Double
+
+    public init(store: ExteraSettingsStore = .shared) {
+        self.style = store.value(for: ExteraPreferences.interfaceStyle)
+        self.geometry = store.value(for: ExteraPreferences.geometry).normalized
+        self.typography = store.value(for: ExteraPreferences.typography).normalized
+        self.iconPack = ExteraIconPack(store: store)
+        self.sectionRadius = store.storedValue(for: ExteraPreferences.sectionRadius).map { CGFloat(min(32, max(0, $0))) }
+        self.avatarRadius = store.value(for: ExteraPreferences.avatarCorners)
+    }
+
+    private static let currentValue = Atomic(value: ExteraGlobalAppearance())
+    private static let changesPromise = ValuePromise(ExteraGlobalAppearance(), ignoreRepeated: true)
+    private static let observation = ExteraSettingsStore.shared.changes.start(next: { _ in
+        let appearance = ExteraGlobalAppearance()
+        _ = Self.currentValue.swap(appearance)
+        Self.changesPromise.set(appearance)
+    })
+
+    public static var current: Self {
+        _ = self.observation
+        return self.currentValue.with { $0 }
+    }
+
+    public static var changes: Signal<Self, NoError> {
+        _ = self.observation
+        return self.changesPromise.get()
+    }
+
+    /// Leaves the component's native dimension intact until the corresponding option is customized.
+    public func controlRadius(_ original: CGFloat, height: CGFloat) -> CGFloat {
+        let radius: CGFloat
+        if self.geometry.usesCustomButtonRadius {
+            radius = CGFloat(self.geometry.buttonRadius)
+        } else {
+            switch self.style {
+            case .telegram: radius = original
+            case .classic: radius = min(original, 10)
+            case .liquidGlass: radius = max(original, 18)
+            }
+        }
+        return min(max(0, height / 2), radius)
+    }
+
+    public func horizontalInset(_ original: CGFloat) -> CGFloat {
+        return max(0, original + CGFloat(self.geometry.insets - ExteraGeometry().insets))
     }
 }
 

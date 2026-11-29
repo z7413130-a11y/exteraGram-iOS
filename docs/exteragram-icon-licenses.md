@@ -8,3 +8,5 @@ The unchanged SVGs in `Telegram/Telegram-iOS/Icons.xcassets/Extera{Solar,Remix}-
 The optional monochrome emoji face is [Noto Emoji by Google](https://github.com/google/fonts/tree/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/notoemoji). The unmodified font and SIL OFL 1.1 license are part of the app resources as `ExteraNotoEmoji.ttf` and `ExteraNotoEmoji-OFL.txt`.
 
 The mapped in-app glyphs use the same pinned Solar and Remix SVGs. The app fits each glyph into the original asset’s canvas and uses Telegram’s tint and layout. Unmapped asset roles keep the upstream icon.
+
+The expanded catalog uses the same pinned upstream revisions. Each added SVG was checked against the Git blob checksum from its upstream tree. The controls retain Telegram’s original image canvas, accessibility actions and tint.

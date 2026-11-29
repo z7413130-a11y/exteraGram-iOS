@@ -380,8 +380,6 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     
     private var alertActions: (primary: (() -> Void)?, other: (() -> Void)?)?
     
-    private let exteraIconProviderDisposable = MetaDisposable()
-
     private let voipDeviceToken = Promise<Data?>(nil)
     private let regularDeviceToken = Promise<Data?>(nil)
     
@@ -404,13 +402,6 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         let launchStartTime = CFAbsoluteTimeGetCurrent()
         
         setAppBundleIconProvider(ExteraIconPack().makeBundleIconProvider())
-        self.exteraIconProviderDisposable.set((ExteraSettingsStore.shared.changes
-        |> map { _ in ExteraIconPack() }
-        |> distinctUntilChanged
-        |> deliverOnMainQueue).start(next: { pack in
-            setAppBundleIconProvider(pack.makeBundleIconProvider())
-        }))
-
         exteraMakeChatListPreviewItems = { context in
             let data = context.sharedContext.currentPresentationData.with { $0 }
             let timestamp = Int32(clamping: Int64(Date().timeIntervalSince1970) - 4000)

@@ -116,42 +116,59 @@ let colorPurple = UIColor(rgb: 0xAF52DE)
 let colorGray = UIColor(rgb: 0x8E8E93)
 let colorViolet = UIColor(rgb: 0x5E5CE6)
 
+private let settingsBadgeCache: NSCache<NSString, UIImage> = {
+    let cache = NSCache<NSString, UIImage>()
+    cache.countLimit = 96
+    return cache
+}()
+
+private func currentSettingsBadge(_ id: String, _ generate: () -> UIImage?) -> UIImage? {
+    let generation = getAppBundleIconGeneration()
+    let key = "\(generation):\(id)" as NSString
+    if let image = settingsBadgeCache.object(forKey: key) { return image }
+    guard let image = generate() else { return nil }
+    if generation == getAppBundleIconGeneration() {
+        settingsBadgeCache.setObject(image, forKey: key)
+    }
+    return image
+}
+
 public struct PresentationResourcesSettings {
-    public static let proxy = renderSettingsIcon(name: "Item List/Icons/Proxy", backgroundColors: [colorGreen])
-    public static let savedMessages = renderSettingsIcon(name: "Item List/Icons/SavedMessages", backgroundColors: [colorBlue])
-    public static let recentCalls = renderSettingsIcon(name: "Item List/Icons/Phone", backgroundColors: [colorGreen])
-    public static let contacts = renderSettingsIcon(name: "Item List/Icons/Members", backgroundColors: [colorViolet])
-    public static let devices = renderSettingsIcon(name: "Item List/Icons/Devices", backgroundColors: [colorOrange])
-    public static let chatFolders = renderSettingsIcon(name: "Item List/Icons/Folder", backgroundColors: [colorLightBlue])
+    public static var proxy: UIImage? { currentSettingsBadge("proxy") { renderSettingsIcon(name: "Item List/Icons/Proxy", backgroundColors: [colorGreen]) } }
+    public static var savedMessages: UIImage? { currentSettingsBadge("savedMessages") { renderSettingsIcon(name: "Item List/Icons/SavedMessages", backgroundColors: [colorBlue]) } }
+    public static var recentCalls: UIImage? { currentSettingsBadge("recentCalls") { renderSettingsIcon(name: "Item List/Icons/Phone", backgroundColors: [colorGreen]) } }
+    public static var contacts: UIImage? { currentSettingsBadge("contacts") { renderSettingsIcon(name: "Item List/Icons/Members", backgroundColors: [colorViolet]) } }
+    public static var devices: UIImage? { currentSettingsBadge("devices") { renderSettingsIcon(name: "Item List/Icons/Devices", backgroundColors: [colorOrange]) } }
+    public static var chatFolders: UIImage? { currentSettingsBadge("chatFolders") { renderSettingsIcon(name: "Item List/Icons/Folder", backgroundColors: [colorLightBlue]) } }
     public static let stickers = renderSettingsIcon(name: "Item List/Icons/Sticker", backgroundColors: [colorOrange])
-    public static let notifications = renderSettingsIcon(name: "Item List/Icons/Notifications", backgroundColors: [colorRed])
-    public static let security = renderSettingsIcon(name: "Item List/Icons/Privacy", backgroundColors: [colorGray])
-    public static let dataAndStorage = renderSettingsIcon(name: "Item List/Icons/Data", backgroundColors: [colorGreen])
-    public static let appearance = renderSettingsIcon(name: "Item List/Icons/Appearance", backgroundColors: [colorLightBlue])
-    public static let language = renderSettingsIcon(name: "Item List/Icons/Language", backgroundColors: [colorPurple])
+    public static var notifications: UIImage? { currentSettingsBadge("notifications") { renderSettingsIcon(name: "Item List/Icons/Notifications", backgroundColors: [colorRed]) } }
+    public static var security: UIImage? { currentSettingsBadge("security") { renderSettingsIcon(name: "Item List/Icons/Privacy", backgroundColors: [colorGray]) } }
+    public static var dataAndStorage: UIImage? { currentSettingsBadge("dataAndStorage") { renderSettingsIcon(name: "Item List/Icons/Data", backgroundColors: [colorGreen]) } }
+    public static var appearance: UIImage? { currentSettingsBadge("appearance") { renderSettingsIcon(name: "Item List/Icons/Appearance", backgroundColors: [colorLightBlue]) } }
+    public static var language: UIImage? { currentSettingsBadge("language") { renderSettingsIcon(name: "Item List/Icons/Language", backgroundColors: [colorPurple]) } }
     public static let powerSaving = renderSettingsIcon(name: "Item List/Icons/PowerSaving", backgroundColors: [colorOrange])
     public static let business = renderSettingsIcon(name: "Item List/Icons/Business", backgroundColors: [UIColor(rgb: 0xA95CE3), UIColor(rgb: 0xF16B80)])
-    public static let myProfile = renderSettingsIcon(name: "Item List/Icons/Profile", backgroundColors: [colorRed])
+    public static var myProfile: UIImage? { currentSettingsBadge("myProfile") { renderSettingsIcon(name: "Item List/Icons/Profile", backgroundColors: [colorRed]) } }
     
     public static let birthday = renderSettingsIcon(name: "Item List/Icons/Cake", backgroundColors: [colorBlue])
     public static let aiTools = renderSettingsIcon(name: "Item List/Icons/AITools", backgroundColors: [colorPurple])
-    public static let yourColor = renderSettingsIcon(name: "Item List/Icons/Brush", backgroundColors: [colorLightBlue])
+    public static var yourColor: UIImage? { currentSettingsBadge("yourColor") { renderSettingsIcon(name: "Item List/Icons/Brush", backgroundColors: [colorLightBlue]) } }
     
-    public static let storageUsage = renderSettingsIcon(name: "Item List/Icons/Pie", backgroundColors: [colorOrange])
-    public static let dataUsage = renderSettingsIcon(name: "Item List/Icons/Stats", backgroundColors: [colorPurple])
+    public static var storageUsage: UIImage? { currentSettingsBadge("storageUsage") { renderSettingsIcon(name: "Item List/Icons/Pie", backgroundColors: [colorOrange]) } }
+    public static var dataUsage: UIImage? { currentSettingsBadge("dataUsage") { renderSettingsIcon(name: "Item List/Icons/Stats", backgroundColors: [colorPurple]) } }
     
     public static let cellular = renderSettingsIcon(name: "Item List/Icons/Cellular", backgroundColors: [colorGreen])
     public static let wifi = renderSettingsIcon(name: "Item List/Icons/Wifi", backgroundColors: [colorBlue])
     
-    public static let privateChats = renderSettingsIcon(name: "Item List/Icons/Member", backgroundColors: [colorBlue])
-    public static let groups = renderSettingsIcon(name: "Item List/Icons/Group", backgroundColors: [colorGreen])
+    public static var privateChats: UIImage? { currentSettingsBadge("privateChats") { renderSettingsIcon(name: "Item List/Icons/Member", backgroundColors: [colorBlue]) } }
+    public static var groups: UIImage? { currentSettingsBadge("groups") { renderSettingsIcon(name: "Item List/Icons/Group", backgroundColors: [colorGreen]) } }
     public static let channels = renderSettingsIcon(name: "Item List/Icons/Channel", backgroundColors: [colorOrange])
     public static let stories = renderSettingsIcon(name: "Item List/Icons/Stories", backgroundColors: [colorViolet])
-    public static let reactions = renderSettingsIcon(name: "Item List/Icons/Reactions", backgroundColors: [UIColor(rgb: 0xFF2D55)])
+    public static var reactions: UIImage? { currentSettingsBadge("reactions") { renderSettingsIcon(name: "Item List/Icons/Reactions", backgroundColors: [UIColor(rgb: 0xFF2D55)]) } }
     
-    public static let photos = renderSettingsIcon(name: "Item List/Icons/Photo", backgroundColors: [colorOrange])
-    public static let videos = renderSettingsIcon(name: "Item List/Icons/Video", backgroundColors: [colorRed])
-    public static let files = renderSettingsIcon(name: "Item List/Icons/File", backgroundColors: [colorBlue])
+    public static var photos: UIImage? { currentSettingsBadge("photos") { renderSettingsIcon(name: "Item List/Icons/Photo", backgroundColors: [colorOrange]) } }
+    public static var videos: UIImage? { currentSettingsBadge("videos") { renderSettingsIcon(name: "Item List/Icons/Video", backgroundColors: [colorRed]) } }
+    public static var files: UIImage? { currentSettingsBadge("files") { renderSettingsIcon(name: "Item List/Icons/File", backgroundColors: [colorBlue]) } }
     public static let gifs = renderSettingsIcon(name: "Item List/Icons/Gif", backgroundColors: [colorOrange])
     public static let stickersGreen = renderSettingsIcon(name: "Item List/Icons/Sticker", backgroundColors: [colorGreen])
     public static let emoji = renderSettingsIcon(name: "Item List/Icons/Emoji", backgroundColors: [colorLightBlue])
@@ -159,15 +176,15 @@ public struct PresentationResourcesSettings {
     public static let archivedSticker = renderSettingsIcon(name: "Item List/Icons/ArchivedSticker", backgroundColors: [colorGreen])
     public static let trendingSticker = renderSettingsIcon(name: "Item List/Icons/TrendingSticker", backgroundColors: [colorOrange])
     public static let effects = renderSettingsIcon(name: "Item List/Icons/Effect", backgroundColors: [colorLightBlue])
-    public static let photosBlue = renderSettingsIcon(name: "Item List/Icons/Photo", backgroundColors: [colorBlue])
-    public static let clock = renderSettingsIcon(name: "Item List/Icons/Clock", backgroundColors: [colorPurple])
-    public static let photosLightBlue = renderSettingsIcon(name: "Item List/Icons/Photo", backgroundColors: [colorLightBlue])
-    public static let videosBlue = renderSettingsIcon(name: "Item List/Icons/Video", backgroundColors: [colorBlue])
+    public static var photosBlue: UIImage? { currentSettingsBadge("photosBlue") { renderSettingsIcon(name: "Item List/Icons/Photo", backgroundColors: [colorBlue]) } }
+    public static var clock: UIImage? { currentSettingsBadge("clock") { renderSettingsIcon(name: "Item List/Icons/Clock", backgroundColors: [colorPurple]) } }
+    public static var photosLightBlue: UIImage? { currentSettingsBadge("photosLightBlue") { renderSettingsIcon(name: "Item List/Icons/Photo", backgroundColors: [colorLightBlue]) } }
+    public static var videosBlue: UIImage? { currentSettingsBadge("videosBlue") { renderSettingsIcon(name: "Item List/Icons/Video", backgroundColors: [colorBlue]) } }
     
     public static let block = renderSettingsIcon(name: "Item List/Icons/Block", backgroundColors: [colorRed])
-    public static let activeSessions = renderSettingsIcon(name: "Item List/Icons/Language", backgroundColors: [colorBlue])
+    public static var activeSessions: UIImage? { currentSettingsBadge("activeSessions") { renderSettingsIcon(name: "Item List/Icons/Language", backgroundColors: [colorBlue]) } }
     public static let faceId = renderSettingsIcon(name: "Item List/Icons/FaceId", backgroundColors: [colorGreen])
-    public static let lockOrange = renderSettingsIcon(name: "Item List/Icons/Privacy", backgroundColors: [colorOrange])
+    public static var lockOrange: UIImage? { currentSettingsBadge("lockOrange") { renderSettingsIcon(name: "Item List/Icons/Privacy", backgroundColors: [colorOrange]) } }
     public static let passkeys = renderSettingsIcon(name: "Item List/Icons/Key", backgroundColors: [colorViolet])
     public static let timer = renderSettingsIcon(name: "Item List/Icons/Timer", backgroundColors: [colorPurple])
     public static let email = renderSettingsIcon(name: "Item List/Icons/Email", backgroundColors: [colorViolet])
@@ -315,46 +332,46 @@ public struct PresentationResourcesSettings {
     public static let passport = renderAttachAppIcon(iconImage: UIImage(bundleImageName: "Settings/Menu/Passport"))
     public static let watch = renderAttachAppIcon(iconImage: UIImage(bundleImageName: "Settings/Menu/Watch"))
     
-    public static let support = renderSettingsIcon(name: "Item List/Icons/Support", backgroundColors: [colorOrange])
+    public static var support: UIImage? { currentSettingsBadge("support") { renderSettingsIcon(name: "Item List/Icons/Support", backgroundColors: [colorOrange]) } }
     public static let faq = renderSettingsIcon(name: "Item List/Icons/Faq", backgroundColors: [colorLightBlue])
     public static let tips = renderSettingsIcon(name: "Item List/Icons/Tips", backgroundColors: [UIColor(rgb: 0xffcc02)])
         
     public static let changePhoneNumber = renderSettingsIcon(name: "Item List/Icons/ChangePhone", backgroundColors: [colorPurple])
-    public static let deleteAddAccount = renderSettingsIcon(name: "Item List/Icons/Member", backgroundColors: [colorBlue])
+    public static var deleteAddAccount: UIImage? { currentSettingsBadge("deleteAddAccount") { renderSettingsIcon(name: "Item List/Icons/Member", backgroundColors: [colorBlue]) } }
     public static let deleteSetTwoStepAuth = renderSettingsIcon(name: "Item List/Icons/Key", backgroundColors: [colorViolet])
     public static let deleteChats = renderSettingsIcon(name: "Item List/Icons/Delete", backgroundColors: [colorRed])
-    public static let clearSynced = renderSettingsIcon(name: "Item List/Icons/Group", backgroundColors: [colorOrange])
+    public static var clearSynced: UIImage? { currentSettingsBadge("clearSynced") { renderSettingsIcon(name: "Item List/Icons/Group", backgroundColors: [colorOrange]) } }
     
-    public static let groupType = renderSettingsIcon(name: "Item List/Icons/Members", backgroundColors: [colorBlue])
+    public static var groupType: UIImage? { currentSettingsBadge("groupType") { renderSettingsIcon(name: "Item List/Icons/Members", backgroundColors: [colorBlue]) } }
     public static let channelType = renderSettingsIcon(name: "Item List/Icons/Channel", backgroundColors: [colorBlue])
-    public static let chatHistory = renderSettingsIcon(name: "Item List/Icons/Chat", backgroundColors: [colorGreen])
+    public static var chatHistory: UIImage? { currentSettingsBadge("chatHistory") { renderSettingsIcon(name: "Item List/Icons/Chat", backgroundColors: [colorGreen]) } }
     public static let topics = renderSettingsIcon(name: "Item List/Icons/Topics", backgroundColors: [colorLightBlue])
-    public static let links = renderSettingsIcon(name: "Item List/Icons/Link", backgroundColors: [colorOrange])
-    public static let chatAppearance = renderSettingsIcon(name: "Item List/Icons/Brush", backgroundColors: [colorOrange])
+    public static var links: UIImage? { currentSettingsBadge("links") { renderSettingsIcon(name: "Item List/Icons/Link", backgroundColors: [colorOrange]) } }
+    public static var chatAppearance: UIImage? { currentSettingsBadge("chatAppearance") { renderSettingsIcon(name: "Item List/Icons/Brush", backgroundColors: [colorOrange]) } }
     public static let admins = renderSettingsIcon(name: "Item List/Icons/Admin", backgroundColors: [colorGreen])
-    public static let subscribers = renderSettingsIcon(name: "Item List/Icons/Group", backgroundColors: [colorBlue])
-    public static let stats = renderSettingsIcon(name: "Item List/Icons/Stats", backgroundColors: [colorViolet])
+    public static var subscribers: UIImage? { currentSettingsBadge("subscribers") { renderSettingsIcon(name: "Item List/Icons/Group", backgroundColors: [colorBlue]) } }
+    public static var stats: UIImage? { currentSettingsBadge("stats") { renderSettingsIcon(name: "Item List/Icons/Stats", backgroundColors: [colorViolet]) } }
     public static let balance = renderSettingsIcon(name: "Item List/Icons/Balance", backgroundColors: [colorGreen])
     public static let affiliateProgram = renderSettingsIcon(name: "Item List/Icons/Affiliate", backgroundColors: [colorViolet])
     public static let earnStars = renderSettingsIcon(name: "Item List/Icons/Earn", backgroundColors: [colorGreen])
-    public static let channelMessages = renderSettingsIcon(name: "Item List/Icons/Messages", backgroundColors: [colorViolet])
-    public static let settings = renderSettingsIcon(name: "Item List/Icons/Settings", backgroundColors: [colorOrange])
+    public static var channelMessages: UIImage? { currentSettingsBadge("channelMessages") { renderSettingsIcon(name: "Item List/Icons/Messages", backgroundColors: [colorViolet]) } }
+    public static var settings: UIImage? { currentSettingsBadge("settings") { renderSettingsIcon(name: "Item List/Icons/Settings", backgroundColors: [colorOrange]) } }
     public static let antiSpam = renderSettingsIcon(name: "Item List/Icons/AntiSpam", backgroundColors: [colorGreen])
     public static let recentActions = renderSettingsIcon(name: "Item List/Icons/View", backgroundColors: [colorOrange])
     public static let permissions = renderSettingsIcon(name: "Item List/Icons/Key", backgroundColors: [colorGray])
-    public static let autoTranslate = renderSettingsIcon(name: "Item List/Icons/Translation", backgroundColors: [colorPurple])
+    public static var autoTranslate: UIImage? { currentSettingsBadge("autoTranslate") { renderSettingsIcon(name: "Item List/Icons/Translation", backgroundColors: [colorPurple]) } }
     public static let emojiStatus = renderSettingsIcon(name: "Item List/Icons/Status", backgroundColors: [colorBlue])
-    public static let location = renderSettingsIcon(name: "Item List/Icons/Location", backgroundColors: [colorLightBlue])
+    public static var location: UIImage? { currentSettingsBadge("location") { renderSettingsIcon(name: "Item List/Icons/Location", backgroundColors: [colorLightBlue]) } }
     public static let groupRequests = renderAttachAppIcon(iconImage: UIImage(bundleImageName: "Chat/Info/GroupRequestsIcon"))
     
-    public static let calls = renderSettingsIcon(name: "Item List/Icons/Phone", backgroundColors: [colorOrange])
-    public static let messages = renderSettingsIcon(name: "Item List/Icons/Chat", backgroundColors: [colorViolet])
-    public static let filesGreen = renderSettingsIcon(name: "Item List/Icons/File", backgroundColors: [colorGreen])
+    public static var calls: UIImage? { currentSettingsBadge("calls") { renderSettingsIcon(name: "Item List/Icons/Phone", backgroundColors: [colorOrange]) } }
+    public static var messages: UIImage? { currentSettingsBadge("messages") { renderSettingsIcon(name: "Item List/Icons/Chat", backgroundColors: [colorViolet]) } }
+    public static var filesGreen: UIImage? { currentSettingsBadge("filesGreen") { renderSettingsIcon(name: "Item List/Icons/File", backgroundColors: [colorGreen]) } }
     public static let stickersYellow = renderSettingsIcon(name: "Item List/Icons/Sticker", backgroundColors: [colorOrange])
     public static let music = renderSettingsIcon(name: "Item List/Icons/Play", backgroundColors: [colorRed])
-    public static let voices = renderSettingsIcon(name: "Item List/Icons/Microphone", backgroundColors: [colorPurple])
+    public static var voices: UIImage? { currentSettingsBadge("voices") { renderSettingsIcon(name: "Item List/Icons/Microphone", backgroundColors: [colorPurple]) } }
     public static let upload = renderSettingsIcon(name: "Item List/Icons/Upload", backgroundColors: [colorBlue])
-    public static let download = renderSettingsIcon(name: "Item List/Icons/Download", backgroundColors: [colorGreen])
+    public static var download: UIImage? { currentSettingsBadge("download") { renderSettingsIcon(name: "Item List/Icons/Download", backgroundColors: [colorGreen]) } }
     
     public static let welcome = renderSettingsIcon(name: "Item List/Icons/Hand", backgroundColors: [colorViolet])
 }

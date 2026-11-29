@@ -23,14 +23,18 @@ public enum ExteraEmojiStyle: Int, CaseIterable, Codable {
     }()
 
     public func applying(to text: NSAttributedString, keepingAttribute: NSAttributedString.Key? = nil) -> NSAttributedString {
-        guard self == .noto, let face = Self.font else { return text }
+        guard self == .noto, text.string.utf8.contains(where: { $0 >= 0x80 }), let face = Self.font else { return text }
         var result: NSMutableAttributedString?
         var offset = 0
-        for character in text.string.prefix(256) {
-            let range = NSRange(location: offset, length: String(character).utf16.count)
+        for character in text.string {
+            let range = NSRange(location: offset, length: character.utf16.count)
             offset += range.length
-            guard character.unicodeScalars.count == 1, let scalar = character.unicodeScalars.first,
-                  scalar.properties.isEmojiPresentation, face.coverage.contains(scalar),
+            let scalars = character.unicodeScalars
+            guard let scalar = scalars.first else { continue }
+            let usesEmojiSelector = scalars.count == 2 && scalars.last?.value == 0xfe0f
+            guard ((scalars.count == 1 && scalar.properties.isEmojiPresentation)
+                || (usesEmojiSelector && scalar.properties.isEmoji)),
+                  face.coverage.contains(scalar),
                   keepingAttribute.map({ text.attribute($0, at: range.location, effectiveRange: nil) == nil }) ?? true,
                   let current = text.attribute(.font, at: range.location, effectiveRange: nil) as? UIFont,
                   let font = UIFont(name: face.name, size: current.pointSize) else { continue }

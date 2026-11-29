@@ -15,12 +15,17 @@ public enum ExteraSectionDivider: Int, CaseIterable, Codable {
 
 public struct ExteraGeometry: Codable, Equatable {
     public var buttonRadius = 10
+    public var hasExplicitButtonRadius: Bool?
     public var spacing = 10
     public var insets = 12
     public var sectionHeaders = false
     public var dividers: ExteraSectionDivider = .standard
 
     public init() {}
+
+    public var usesCustomButtonRadius: Bool {
+        return self.hasExplicitButtonRadius ?? (self.buttonRadius != Self().buttonRadius)
+    }
 
     public var normalized: Self {
         var copy = self

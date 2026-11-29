@@ -1,3 +1,4 @@
+import AppBundle
 import Foundation
 import UIKit
 import SwiftSignalKit
@@ -21,10 +22,21 @@ private let cacheStats = Atomic<CacheStats>(value: CacheStats())
 #endif
 
 private final class PresentationsResourceCacheHolder {
+    var generation = getAppBundleIconGeneration()
     var images: [Int32: UIImage] = [:]
     var parameterImages: [PresentationResourceParameterKey: UIImage] = [:]
     
-    deinit {
+    func updateGeneration(_ generation: UInt64) {
+        guard self.generation != generation else { return }
+        self.logRemovedImages()
+        self.generation = generation
+        self.images.removeAll()
+        self.parameterImages.removeAll()
+    }
+
+    deinit { self.logRemovedImages() }
+
+    private func logRemovedImages() {
         #if DEBUG
         cacheStats.with { cacheStats in
             for (_, image) in self.images {
@@ -47,23 +59,34 @@ private final class PresentationsResourceCacheHolder {
 }
 
 private final class PresentationsResourceAnyCacheHolder {
+    var generation = getAppBundleIconGeneration()
     var objects: [Int32: AnyObject] = [:]
     var parameterObjects: [PresentationResourceParameterKey: AnyObject] = [:]
+
+    func updateGeneration(_ generation: UInt64) {
+        guard self.generation != generation else { return }
+        self.generation = generation
+        self.objects.removeAll()
+        self.parameterObjects.removeAll()
+    }
 }
 
 public final class PresentationsResourceCache {
     private let imageCache = Atomic<PresentationsResourceCacheHolder>(value: PresentationsResourceCacheHolder())
     private let objectCache = Atomic<PresentationsResourceAnyCacheHolder>(value: PresentationsResourceAnyCacheHolder())
-    
+
     public func image(_ key: Int32, _ theme: PresentationTheme, _ generate: (PresentationTheme) -> UIImage?) -> UIImage? {
-        let result = self.imageCache.with { holder -> UIImage? in
-            return holder.images[key]
+        let (result, generation) = self.imageCache.with { holder -> (UIImage?, UInt64) in
+            let generation = getAppBundleIconGeneration()
+            holder.updateGeneration(generation)
+            return (holder.images[key], generation)
         }
         if let result = result {
             return result
         } else {
             if let image = generate(theme) {
                 self.imageCache.with { holder -> Void in
+                    guard holder.generation == generation, generation == getAppBundleIconGeneration(), holder.images[key] == nil else { return }
                     holder.images[key] = image
                     holder.logAddedImage(image: image)
                 }
@@ -75,14 +98,17 @@ public final class PresentationsResourceCache {
     }
     
     public func parameterImage(_ key: PresentationResourceParameterKey, _ theme: PresentationTheme, _ generate: (PresentationTheme) -> UIImage?) -> UIImage? {
-        let result = self.imageCache.with { holder -> UIImage? in
-            return holder.parameterImages[key]
+        let (result, generation) = self.imageCache.with { holder -> (UIImage?, UInt64) in
+            let generation = getAppBundleIconGeneration()
+            holder.updateGeneration(generation)
+            return (holder.parameterImages[key], generation)
         }
         if let result = result {
             return result
         } else {
             if let image = generate(theme) {
                 self.imageCache.with { holder -> Void in
+                    guard holder.generation == generation, generation == getAppBundleIconGeneration(), holder.parameterImages[key] == nil else { return }
                     holder.parameterImages[key] = image
                     holder.logAddedImage(image: image)
                 }
@@ -94,14 +120,17 @@ public final class PresentationsResourceCache {
     }
     
     public func object(_ key: Int32, _ theme: PresentationTheme, _ generate: (PresentationTheme) -> AnyObject?) -> AnyObject? {
-        let result = self.objectCache.with { holder -> AnyObject? in
-            return holder.objects[key]
+        let (result, generation) = self.objectCache.with { holder -> (AnyObject?, UInt64) in
+            let generation = getAppBundleIconGeneration()
+            holder.updateGeneration(generation)
+            return (holder.objects[key], generation)
         }
         if let result = result {
             return result
         } else {
             if let object = generate(theme) {
                 self.objectCache.with { holder -> Void in
+                    guard holder.generation == generation, generation == getAppBundleIconGeneration(), holder.objects[key] == nil else { return }
                     holder.objects[key] = object
                 }
                 return object
@@ -112,14 +141,17 @@ public final class PresentationsResourceCache {
     }
     
     public func parameterObject(_ key: PresentationResourceParameterKey, _ theme: PresentationTheme, _ generate: (PresentationTheme) -> AnyObject?) -> AnyObject? {
-        let result = self.objectCache.with { holder -> AnyObject? in
-            return holder.parameterObjects[key]
+        let (result, generation) = self.objectCache.with { holder -> (AnyObject?, UInt64) in
+            let generation = getAppBundleIconGeneration()
+            holder.updateGeneration(generation)
+            return (holder.parameterObjects[key], generation)
         }
         if let result = result {
             return result
         } else {
             if let object = generate(theme) {
                 self.objectCache.with { holder -> Void in
+                    guard holder.generation == generation, generation == getAppBundleIconGeneration(), holder.parameterObjects[key] == nil else { return }
                     holder.parameterObjects[key] = object
                 }
                 return object
