@@ -1,3 +1,4 @@
+import ExteraSettings
 import Foundation
 import UIKit
 import AsyncDisplayKit
@@ -75,7 +76,11 @@ final class PeerInfoHeaderActionButtonNode: HighlightableButtonNode {
             transition.updateFrame(node: self.backgroundNode, frame: CGRect(origin: CGPoint(), size: size))
         }
         
-        self.textNode.attributedText = NSAttributedString(string: text, font: Font.semibold(16.0), textColor: presentationData.theme.list.itemCheckColors.foregroundColor)
+        let appearance = presentationData.theme.exteraAppearance ?? ExteraGlobalAppearance.current
+        transition.updateCornerRadius(node: self.backgroundNode, cornerRadius: appearance.controlRadius(11, height: size.height))
+        self.textNode.attributedText = appearance.typography.emojiStyle.applying(to: NSAttributedString(string: text,
+            font: appearance.typography.font(Font.semibold(16.0), weight: .semibold),
+            textColor: presentationData.theme.list.itemCheckColors.foregroundColor))
         self.accessibilityLabel = text
         let titleSize = self.textNode.updateLayout(CGSize(width: 120.0, height: .greatestFiniteMagnitude))
         

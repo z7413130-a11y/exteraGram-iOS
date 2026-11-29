@@ -1,3 +1,4 @@
+import ExteraSettings
 import Foundation
 import UIKit
 import SwiftSignalKit
@@ -837,14 +838,11 @@ public enum SearchBarStyle {
     case glass
     
     var font: UIFont {
-        switch self {
-        case .modern, .inlineNavigation, .glass:
-            return Font.regular(17.0)
-        case .legacy:
-            return Font.regular(14.0)
-        }
+        let size: CGFloat = self == .legacy ? 14.0 : 17.0
+        let typography = ExteraGlobalAppearance.current.typography
+        return typography.font(Font.regular(size), weight: .regular)
     }
-    
+
     var cornerDiameter: CGFloat {
         switch self {
         case .modern, .inlineNavigation:
@@ -1118,18 +1116,23 @@ public class SearchBarNode: ASDisplayNode, UITextFieldDelegate {
     }
         
     public func updateThemeAndStrings(theme: SearchBarNodeTheme, presentationTheme: PresentationTheme, preferClearGlass: Bool = false, strings: PresentationStrings) {
-        if self.theme != theme || self.strings !== strings {
+        let presentationChanged = self.presentationTheme !== presentationTheme
+        let typography = (presentationTheme.exteraAppearance ?? ExteraGlobalAppearance.current).typography
+        if self.theme != theme || self.strings !== strings || presentationChanged {
             self.clearButton.accessibilityLabel = strings.WebSearch_RecentSectionClear
             self.cancelButton.accessibilityLabel = self.cancelText ?? strings.Common_Cancel
-            self.cancelButton.setAttributedTitle(NSAttributedString(string: self.cancelText ?? strings.Common_Cancel, font: self.cancelText != nil ? Font.semibold(17.0) : Font.regular(17.0), textColor: theme.accent), for: [])
+            let original = self.cancelText != nil ? Font.semibold(17.0) : Font.regular(17.0)
+            let font = typography.font(original, weight: self.cancelText != nil ? .semibold : .regular)
+            self.cancelButton.setAttributedTitle(NSAttributedString(string: self.cancelText ?? strings.Common_Cancel, font: font, textColor: theme.accent), for: [])
         }
-        if self.theme != theme {
+        if self.theme != theme || presentationChanged {
             self.backgroundNode.updateColor(color: theme.background, transition: .immediate) 
             if self.fieldStyle != .modern || self.forceSeparator {
                 self.separatorNode.backgroundColor = theme.separator
             }
             self.textBackgroundNode.backgroundColor = theme.inputFill
             self.textField.textColor = theme.primaryText
+            self.textField.font = self.fieldStyle.font
             self.clearButton.setImage(generateClearIcon(color: theme.inputClear), for: [])
             let icon: UIImage?
             switch self.icon {
@@ -1160,6 +1163,11 @@ public class SearchBarNode: ASDisplayNode, UITextFieldDelegate {
     
     public func updateLayout(boundingSize: CGSize, leftInset: CGFloat, rightInset: CGFloat, transition: ContainedViewLayoutTransition) {
         self.validLayout = (boundingSize, leftInset, rightInset)
+        let appearance = self.presentationTheme.exteraAppearance ?? ExteraGlobalAppearance.current
+        self.separatorNode.isHidden = !self.forceSeparator && appearance.geometry.dividers == .hidden
+        self.textBackgroundNode.cornerRadius = appearance.controlRadius(self.fieldStyle.cornerDiameter / 2, height: self.fieldStyle.height)
+        self.textBackgroundNode.borderWidth = appearance.style == .telegram ? 0 : UIScreenPixel
+        self.textBackgroundNode.borderColor = (self.theme?.inputIcon ?? .clear).withAlphaComponent(0.24).cgColor
         
         self.backgroundNode.frame = self.bounds
         self.backgroundNode.update(size: self.backgroundNode.bounds.size, transition: .immediate)

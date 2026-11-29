@@ -20,6 +20,7 @@ swift_library(
         "//submodules/LegacyComponents:LegacyComponents",
         "//submodules/TelegramStringFormatting:TelegramStringFormatting",
         "//submodules/AppBundle:AppBundle",
+        "//submodules/ExteraSettings:ExteraSettings",
         "//submodules/ComponentFlow:ComponentFlow",
         "//submodules/UIKitRuntimeUtils:UIKitRuntimeUtils",
         "//submodules/DirectionalPanGesture:DirectionalPanGesture",

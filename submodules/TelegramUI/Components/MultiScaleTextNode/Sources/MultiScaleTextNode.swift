@@ -1,3 +1,4 @@
+import ExteraSettings
 import Foundation
 import UIKit
 import AsyncDisplayKit
@@ -95,6 +96,7 @@ public final class MultiScaleTextNode: ASDisplayNode {
         assert(Set(states.keys) == Set(self.stateNodes.keys))
         assert(states[mainState] != nil)
         
+        let typography = ExteraGlobalAppearance.current.typography
         let accessibilityText = accessibilityText ?? attributedText.string
         var result: [AnyHashable: MultiScaleTextLayout] = [:]
         var mainLayout: MultiScaleTextLayout?
@@ -102,13 +104,17 @@ public final class MultiScaleTextNode: ASDisplayNode {
             if let node = self.stateNodes[key] {
                 let stateAttributedText = NSMutableAttributedString(attributedString: attributedText)
                 if stateAttributedText.length != 0 {
+                    let originalFont = state.attributes.font
+                    let traits = originalFont.fontDescriptor.symbolicTraits
+                    let weight: UIFont.Weight = traits.contains(.traitBold) ? .semibold : .regular
                     stateAttributedText.addAttributes([
-                        .font: state.attributes.font,
+                        .font: typography.font(originalFont, weight: weight, italic: traits.contains(.traitItalic)),
                         .foregroundColor: state.attributes.color
                     ], range: NSRange(location: 0, length: stateAttributedText.length))
                 }
-                node.tintTextNode.attributedText = stateAttributedText
-                node.noTintTextNode.attributedText = NSAttributedString(attributedString: stateAttributedText)
+                let displayedText = typography.emojiStyle.applying(to: stateAttributedText)
+                node.tintTextNode.attributedText = displayedText
+                node.noTintTextNode.attributedText = displayedText
                 if let shadowColor = state.attributes.shadowColor {
                     node.tintTextNode.textShadowColor = shadowColor
                     node.tintTextNode.textShadowBlur = 3.0

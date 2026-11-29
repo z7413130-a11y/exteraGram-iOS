@@ -211,6 +211,7 @@ public final class ContextControllerActionsListActionItemNode: HighlightTracking
     }
     
     public func update(presentationData: PresentationData, constrainedSize: CGSize) -> (minSize: CGSize, apply: (_ size: CGSize, _ transition: ContainedViewLayoutTransition) -> Void) {
+        let typography = presentationData.theme.exteraAppearance?.typography ?? ExteraTypography()
         let sideInset: CGFloat = 18.0
         let verticalInset: CGFloat = 11.0
         let titleSubtitleSpacing: CGFloat = 1.0
@@ -229,15 +230,15 @@ public final class ContextControllerActionsListActionItemNode: HighlightTracking
             forcedHeight = height
             titleVerticalOffset = verticalOffset
         case .small:
-            let smallTextFont = Font.regular(floor(presentationData.listsFontSize.baseDisplaySize * 14.0 / 17.0))
+            let smallTextFont = typography.font(Font.regular(floor(presentationData.listsFontSize.baseDisplaySize * 14.0 / 17.0)), weight: .regular)
             titleFont = smallTextFont
-            titleBoldFont = Font.semibold(floor(presentationData.listsFontSize.baseDisplaySize * 14.0 / 17.0))
+            titleBoldFont = typography.font(Font.semibold(floor(presentationData.listsFontSize.baseDisplaySize * 14.0 / 17.0)), weight: .semibold)
         case .regular:
-            titleFont = Font.regular(presentationData.listsFontSize.baseDisplaySize)
-            titleBoldFont = Font.semibold(presentationData.listsFontSize.baseDisplaySize)
+            titleFont = typography.font(Font.regular(presentationData.listsFontSize.baseDisplaySize), weight: .regular)
+            titleBoldFont = typography.font(Font.semibold(presentationData.listsFontSize.baseDisplaySize), weight: .semibold)
         }
         
-        let subtitleFont = Font.regular(presentationData.listsFontSize.baseDisplaySize * 14.0 / 17.0)
+        let subtitleFont = typography.font(Font.regular(presentationData.listsFontSize.baseDisplaySize * 14.0 / 17.0), weight: .regular)
         var subtitleColor: UIColor
         switch self.item.textColor {
         case .destructive:
@@ -365,10 +366,10 @@ public final class ContextControllerActionsListActionItemNode: HighlightTracking
                 }
             }
         } else {
-            self.titleLabelNode.attributedText = NSAttributedString(
+            self.titleLabelNode.attributedText = typography.emojiStyle.applying(to: NSAttributedString(
                 string: self.item.text,
                 font: titleFont,
-                textColor: titleColor)
+                textColor: titleColor))
         }
         
         self.titleLabelNode.isUserInteractionEnabled = self.titleLabelNode.tapAttributeAction != nil && self.item.action == nil

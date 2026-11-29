@@ -26,8 +26,8 @@ enum ExteraLivePreview: Equatable {
         case .header, .folders: return 98
         case .appIcon: return 160
         case .interface: return 278
-        case .menu: return 210
-        case .motion: return 214
+        case .menu: return 330
+        case .motion: return 240
         case .chatList: return 306
         case .messages, .chatTheme, .typography: return 302
         case .avatars: return 148
@@ -120,52 +120,10 @@ private final class ExteraAppearancePreviewNode: ListViewItemNode {
             preview.configure(context: account.context, stories: stories, search: search, snow: snow)
             newContent = preview
         case let .motion(motion):
-            let tile = label(strings.text("Choose a transition", "Выбери переход"), size: 16)
-            tile.backgroundColor = list.itemAccentColor.withAlphaComponent(0.10)
-            tile.layer.cornerRadius = 12
-            tile.clipsToBounds = true
-            let buttons = ExteraMotionTarget.allCases.map { target -> UIButton in
-                let button = UIButton(type: .system)
-                let shortTitle: String
-                switch target {
-                case .chatOpen: shortTitle = strings.text("Chat", "Чат")
-                case .back: shortTitle = strings.text("Back", "Назад")
-                case .tabs: shortTitle = strings.text("Tab", "Вкладка")
-                case .menus: shortTitle = strings.text("Menu", "Меню")
-                case .settings: shortTitle = strings.text("Settings", "Настройки")
-                }
-                button.setTitle(shortTitle, for: .normal)
-                button.accessibilityLabel = target.title(strings)
-                button.titleLabel?.font = .preferredFont(forTextStyle: .footnote)
-                button.titleLabel?.adjustsFontSizeToFitWidth = true
-                button.addAction(UIAction { [weak tile] _ in
-                    guard let tile else { return }
-                    let active = motion.forTarget(target)
-                    let shift: CGFloat = target == .back ? -38 : 38
-                    tile.text = target.title(strings)
-                    tile.alpha = active.allowsMotion ? 0.36 : 1
-                    if target == .menus {
-                        tile.transform = active.restingOffset(horizontal: -38)
-                    } else {
-                        tile.transform = active.allowsMotion ? CGAffineTransform(translationX: shift, y: 0) : .identity
-                    }
-                    active.animate(duration: 0.28, { [weak tile] in
-                        tile?.transform = .identity
-                        tile?.alpha = 1
-                    })
-                }, for: .touchUpInside)
-                return button
-            }
-            let first = UIStackView(arrangedSubviews: Array(buttons.prefix(3)))
-            let second = UIStackView(arrangedSubviews: Array(buttons.suffix(2)))
-            first.distribution = .fillEqually
-            second.distribution = .fillEqually
-            first.heightAnchor.constraint(equalToConstant: 44).isActive = true
-            second.heightAnchor.constraint(equalToConstant: 44).isActive = true
-            let stack = UIStackView(arrangedSubviews: [tile, first, second])
-            stack.axis = .vertical
-            stack.spacing = 6
-            newContent = stack
+            guard let account = item.account else { return }
+            let preview = (self.content as? ExteraMotionPreviewView) ?? ExteraMotionPreviewView(frame: .zero)
+            preview.configure(context: account.context, motion: motion, presentation: item.presentationData, strings: strings)
+            newContent = preview
         case let .chatTheme(theme):
             guard let account = item.account else { return }
             let preview = (self.content as? ExteraConversationPreviewView) ?? ExteraConversationPreviewView(frame: .zero)
@@ -193,37 +151,11 @@ private final class ExteraAppearancePreviewNode: ListViewItemNode {
             let preview = (self.content as? ExteraInterfacePreviewView) ?? ExteraInterfacePreviewView(frame: .zero)
             preview.configure(config: config, data: item.presentationData, strings: strings)
             newContent = preview
-        case let .menu(config, outline):
-            let card = UIView()
-            let surface = ExteraMenuSurface(frame: .zero)
-            surface.configure(config, outline: outline, base: item.presentationData.theme.contextMenu.backgroundColor,
-                accent: list.itemAccentColor, dark: item.presentationData.theme.overallDarkAppearance)
-            let background = UIStackView(arrangedSubviews: [
-                label(strings.text("Preview message", "Пример сообщения"), color: list.itemAccentColor),
-                label(strings.text("Touch a menu action", "Нажми на действие меню"), color: list.itemSecondaryTextColor),
-            ])
-            background.axis = .vertical
-            background.distribution = .fillEqually
-            background.backgroundColor = list.itemAccentColor.withAlphaComponent(0.15)
-            background.layer.cornerRadius = 12
-            let bounds = CGRect(origin: .zero, size: self.host.bounds.insetBy(dx: 10, dy: 10).size)
-            card.frame = bounds
-            background.frame = bounds
-            card.addSubview(background)
-            surface.frame = bounds.insetBy(dx: 22, dy: 36)
-            card.addSubview(surface)
-            let actions = UIStackView()
-            actions.axis = .vertical
-            actions.distribution = .fillEqually
-            for title in [strings.text("Reply", "Ответить"), strings.text("Copy", "Копировать"), strings.text("Forward", "Переслать")] {
-                let button = UIButton(type: .system)
-                button.setTitle(title, for: .normal)
-                button.addAction(UIAction { _ in (background.arrangedSubviews.last as? UILabel)?.text = title }, for: .touchUpInside)
-                actions.addArrangedSubview(button)
-            }
-            actions.frame = surface.frame.insetBy(dx: 12, dy: 2)
-            card.addSubview(actions)
-            newContent = card
+        case .menu:
+            guard let account = item.account else { return }
+            let preview = (self.content as? ExteraContextMenuPreviewView) ?? ExteraContextMenuPreviewView(frame: .zero)
+            preview.configure(context: account.context, strings: strings)
+            newContent = preview
         case let .messages(_, _, _, _, _, reactions):
             guard let account = item.account else { return }
             let preview = (self.content as? ExteraConversationPreviewView) ?? ExteraConversationPreviewView(frame: .zero)
@@ -241,16 +173,6 @@ private final class ExteraAppearancePreviewNode: ListViewItemNode {
             stage.layoutMargins = UIEdgeInsets(top: 7, left: 16, bottom: 7, right: 16)
             stage.backgroundColor = list.itemAccentColor.withAlphaComponent(0.15)
             stage.layer.cornerRadius = 19
-            for symbol in ["calendar", "camera"] {
-                let tile = UIImageView(image: UIImage(systemName: symbol))
-                tile.contentMode = .center
-                tile.tintColor = list.itemSecondaryTextColor
-                tile.backgroundColor = list.itemBlocksBackgroundColor
-                tile.layer.cornerRadius = 11
-                tile.widthAnchor.constraint(equalToConstant: 34).isActive = true
-                tile.heightAnchor.constraint(equalToConstant: 34).isActive = true
-                stage.addArrangedSubview(tile)
-            }
             stage.alignment = .center
             stage.spacing = 8
             let stack = UIStackView(arrangedSubviews: [stage, label(title, size: 16), label(credit, size: 12, color: list.itemSecondaryTextColor)])

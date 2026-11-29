@@ -1,3 +1,4 @@
+import ExteraSettings
 import Foundation
 import UIKit
 import Display
@@ -270,6 +271,24 @@ public class GlassBackgroundView: UIView {
             self.kind = kind
             self.innerColor = innerColor
             self.innerInset = innerInset
+        }
+
+        public func applyingExteraStyle(_ style: ExteraSurfaceStyle, fill: UIColor) -> TintColor {
+            guard style != .telegram else { return self }
+            switch self.kind {
+            case .clear, .custom:
+                // A screen already chose a specific tint (e.g. a wallpaper-specific composer).
+                return self
+            case .panel, .untinted:
+                let reducesEffects = UIAccessibility.isReduceTransparencyEnabled || ProcessInfo.processInfo.isLowPowerModeEnabled
+                let kind: Kind
+                if reducesEffects || style == .classic {
+                    kind = .custom(style: .default, color: fill.withAlphaComponent(reducesEffects ? 1.0 : 0.94))
+                } else {
+                    kind = .custom(style: .clear, color: fill.withAlphaComponent(0.30))
+                }
+                return TintColor(kind: kind, innerColor: self.innerColor, innerInset: self.innerInset)
+            }
         }
 
         /// The native glass effect this tint gives: whether its style is `.clear` (else `.regular`), and its tint color.

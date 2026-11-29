@@ -72,7 +72,7 @@ func exteraMenuController(context: AccountContext) -> ViewController {
             if row == .gleam { return effective.material == .liquidGlass || outline == .gleam }
             return true
         }
-        let rows = [SettingsRow(stableId: -1, section: 0, title: "", kind: .preview(.menu(effective, outline)))] + applicable.map { row in
+        let rows = [SettingsRow(stableId: -1, section: 0, title: "", kind: .preview(.menu(effective, outline)), previewAccount: ExteraPreviewAccount(context: context))] + applicable.map { row in
             SettingsRow(stableId: row.rawValue, section: 1, title: row.title(strings), kind: .disclosure(values[row.rawValue]))
         }
         return (ItemListControllerState(presentationData: data, title: .text(strings.text("Glass and context menus", "Стекло и контекстные меню")),

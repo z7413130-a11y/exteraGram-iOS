@@ -6857,6 +6857,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         }
         let accountManager = context.sharedContext.accountManager
         let currentChatTheme = Atomic<(ChatTheme?, Bool)?>(value: nil)
+        var resolvedAppearanceTheme: (source: PresentationTheme, appearance: ExteraGlobalAppearance, theme: PresentationTheme)?
         self.presentationDataDisposable = combineLatest(
             queue: Queue.mainQueue(),
             context.sharedContext.presentationData,
@@ -7058,6 +7059,19 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                             presentationData = presentationData.withUpdated(theme: plain).withUpdated(chatWallpaper: bubblelessChatWallpaper(theme: plain))
                         }
                     }
+                }
+                if presentationData.theme.exteraAppearance == nil {
+                    let source = presentationData.theme
+                    let appearance = ExteraGlobalAppearance.current
+                    if let resolved = resolvedAppearanceTheme, resolved.source === source, resolved.appearance == appearance {
+                        presentationData = presentationData.withUpdated(theme: resolved.theme)
+                    } else {
+                        let theme = source.withExteraAppearance(appearance)
+                        resolvedAppearanceTheme = (source, appearance, theme)
+                        presentationData = presentationData.withUpdated(theme: theme)
+                    }
+                } else {
+                    resolvedAppearanceTheme = nil
                 }
                 let isFirstTime = !strongSelf.didSetPresentationData
                 strongSelf.presentationData = presentationData

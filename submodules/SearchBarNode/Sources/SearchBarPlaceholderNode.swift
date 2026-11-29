@@ -1,3 +1,4 @@
+import ExteraSettings
 import Foundation
 import UIKit
 import SwiftSignalKit
@@ -8,11 +9,24 @@ import ComponentFlow
 import GlassBackgroundComponent
 import ComponentDisplayAdapters
 
-private let templateLoupeIcon = UIImage(bundleImageName: "Components/Search Bar/Loupe")
-
 private func generateLoupeIcon(color: UIColor) -> UIImage? {
-    return generateTintedImage(image: templateLoupeIcon, color: color)
+    return generateTintedImage(image: UIImage(bundleImageName: "Components/Search Bar/Loupe"), color: color)
 }
+
+private let originalSearchDismissIcon: UIImage? = generateImage(CGSize(width: 40.0, height: 40.0), contextGenerator: { size, context in
+    context.clear(CGRect(origin: CGPoint(), size: size))
+
+    context.setLineWidth(2.0)
+    context.setLineCap(.round)
+    context.setStrokeColor(UIColor.white.cgColor)
+
+    context.beginPath()
+    context.move(to: CGPoint(x: 12.0, y: 12.0))
+    context.addLine(to: CGPoint(x: size.width - 12.0, y: size.height - 12.0))
+    context.move(to: CGPoint(x: size.width - 12.0, y: 12.0))
+    context.addLine(to: CGPoint(x: 12.0, y: size.height - 12.0))
+    context.strokePath()
+})?.withRenderingMode(.alwaysTemplate)
 
 private class SearchBarPlaceholderNodeLayer: CALayer {
 }
@@ -63,6 +77,8 @@ public final class SearchBarPlaceholderContentView: UIView {
     private var fillBackgroundColor: UIColor
     private var foregroundColor: UIColor
     private var iconColor: UIColor
+    private var iconGeneration: UInt64?
+    private var closeIconGeneration: UInt64?
     let iconNode: ASImageNode
     let labelNode: TextNode
     let plainIconNode: ASImageNode
@@ -197,6 +213,8 @@ public final class SearchBarPlaceholderContentView: UIView {
         let plainLabelLayout = TextNode.asyncLayout(self.plainLabelNode)
         let currentForegroundColor = self.foregroundColor
         let currentIconColor = self.iconColor
+        let appearance = ExteraGlobalAppearance.current
+        let generation = getAppBundleIconGeneration()
         
         let placeholderString: NSAttributedString?
         if params.constrainedSize.width < 350.0 {
@@ -217,7 +235,8 @@ public final class SearchBarPlaceholderContentView: UIView {
         if !currentForegroundColor.isEqual(params.foregroundColor) {
             updatedColor = params.foregroundColor
         }
-        if !currentIconColor.isEqual(params.iconColor) {
+        if self.iconGeneration != generation || !currentIconColor.isEqual(params.iconColor) {
+            self.iconGeneration = generation
             updatedIconImage = generateLoupeIcon(color: params.iconColor)
         }
         
@@ -296,7 +315,9 @@ public final class SearchBarPlaceholderContentView: UIView {
         }
         
         let outerAlpha = min(0.3, params.expansionProgress) / 0.3
-        let cornerRadius = height * 0.5
+        let cornerRadius = appearance.controlRadius(height * 0.5, height: height)
+        self.plainBackgroundView.layer.borderWidth = appearance.style == .telegram ? 0 : UIScreenPixel
+        self.plainBackgroundView.layer.borderColor = params.iconColor.withAlphaComponent(0.24).cgColor
         
         if self.plainBackgroundView.layer.cornerRadius != cornerRadius {
             if !transition.isAnimated {
@@ -353,7 +374,7 @@ public final class SearchBarPlaceholderContentView: UIView {
             let isDark = params.backgroundColor.hsb.b < 0.5
             if params.isActive || params.displayGlassBackgroundWhenInactive {
                 self.glassBackgroundContainerView?.update(size: backgroundFrame.size, isDark: isDark, transition: ComponentTransition(transition))
-                glassBackgroundView.update(size: backgroundFrame.size, cornerRadius: backgroundFrame.height * 0.5, isDark: isDark, tintColor: .init(kind: params.preferClearGlass ? .clear : .panel), isInteractive: true, transition: ComponentTransition(transition))
+                glassBackgroundView.update(size: backgroundFrame.size, cornerRadius: max(0.5, appearance.controlRadius(backgroundFrame.height * 0.5, height: backgroundFrame.height)), isDark: isDark, tintColor: GlassBackgroundView.TintColor(kind: params.preferClearGlass ? .clear : .panel).applyingExteraStyle(appearance.style, fill: params.backgroundColor), isInteractive: true, transition: ComponentTransition(transition))
             }
             
             if params.isActive {
@@ -369,21 +390,6 @@ public final class SearchBarPlaceholderContentView: UIView {
                     closeTransition = closeTransition.withAnimation(.none)
                     close = (GlassBackgroundView(), UIImageView())
                     self.close = close
-                    
-                    close.icon.image = generateImage(CGSize(width: 40.0, height: 40.0), contextGenerator: { size, context in
-                        context.clear(CGRect(origin: CGPoint(), size: size))
-                        
-                        context.setLineWidth(2.0)
-                        context.setLineCap(.round)
-                        context.setStrokeColor(UIColor.white.cgColor)
-                        
-                        context.beginPath()
-                        context.move(to: CGPoint(x: 12.0, y: 12.0))
-                        context.addLine(to: CGPoint(x: size.width - 12.0, y: size.height - 12.0))
-                        context.move(to: CGPoint(x: size.width - 12.0, y: 12.0))
-                        context.addLine(to: CGPoint(x: 12.0, y: size.height - 12.0))
-                        context.strokePath()
-                    })?.withRenderingMode(.alwaysTemplate)
                     
                     close.background.contentView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(self.onCloseTapGesture(_:))))
                     close.background.isAccessibilityElement = true
@@ -403,6 +409,10 @@ public final class SearchBarPlaceholderContentView: UIView {
                     ComponentTransition.immediate.setScale(view: close.background, scale: 0.001)
                 }
                 
+                if self.closeIconGeneration != generation || close.icon.image == nil {
+                    self.closeIconGeneration = generation
+                    close.icon.image = appearance.iconPack.replacementImage(forAsset: "Navigation/Close") ?? originalSearchDismissIcon
+                }
                 close.icon.tintColor = params.controlColor
                 
                 transition.setPosition(view: close.background, position: closeFrame.center)
@@ -414,7 +424,7 @@ public final class SearchBarPlaceholderContentView: UIView {
                 }
                 
                 let isDark = params.backgroundColor.hsb.b < 0.5
-                close.background.update(size: closeFrame.size, cornerRadius: closeFrame.height * 0.5, isDark: isDark, tintColor: .init(kind: params.preferClearGlass ? .clear : .panel), isInteractive: true, transition: closeTransition)
+                close.background.update(size: closeFrame.size, cornerRadius: max(0.5, appearance.controlRadius(closeFrame.height * 0.5, height: closeFrame.height)), isDark: isDark, tintColor: GlassBackgroundView.TintColor(kind: params.preferClearGlass ? .clear : .panel).applyingExteraStyle(appearance.style, fill: params.backgroundColor), isInteractive: true, transition: closeTransition)
             } else {
                 let transition = ComponentTransition(transition)
                 

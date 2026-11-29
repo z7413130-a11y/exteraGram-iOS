@@ -1,3 +1,4 @@
+import ExteraSettings
 import Foundation
 import UIKit
 import AsyncDisplayKit
@@ -111,6 +112,7 @@ private let titleFont = Font.semibold(17.0)
 private let descriptionFont = Font.regular(15.0)
 
 private func stringsForDisplayData(_ data: SharedMediaPlaybackDisplayData?, presentationData: PresentationData) -> (NSAttributedString?, NSAttributedString?, Bool, NSAttributedString?) {
+    let typography = (presentationData.theme.exteraAppearance ?? ExteraGlobalAppearance.current).typography
     var titleString: NSAttributedString?
     var descriptionString: NSAttributedString?
     var hasArtist = false
@@ -130,8 +132,10 @@ private func stringsForDisplayData(_ data: SharedMediaPlaybackDisplayData?, pres
                 subtitleText = ""
         }
         
-        titleString = NSAttributedString(string: titleText, font: titleFont, textColor: presentationData.theme.list.itemPrimaryTextColor)
-        descriptionString = NSAttributedString(string: subtitleText, font: descriptionFont, textColor: presentationData.theme.list.itemSecondaryTextColor)
+        titleString = typography.emojiStyle.applying(to: NSAttributedString(string: titleText,
+            font: typography.font(titleFont, weight: .semibold), textColor: presentationData.theme.list.itemPrimaryTextColor))
+        descriptionString = typography.emojiStyle.applying(to: NSAttributedString(string: subtitleText,
+            font: typography.font(descriptionFont, weight: .regular), textColor: presentationData.theme.list.itemSecondaryTextColor))
     }
     
     return (titleString, descriptionString, hasArtist, captionString)
@@ -146,6 +150,7 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
     private let source: ChatHistoryListSource
     
     private let backgroundNode: ASImageNode
+    private let styledBackgroundNode = ASDisplayNode(viewBlock: { ExteraMaterialView(frame: .zero) })
     
     let albumArtNode: TransformImageNode
     private let titleNode: TextNode
@@ -171,6 +176,7 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
     private var currentIsPaused: Bool?
     private let playPauseButton: IconButtonNode
     private let playPauseIconNode: PlayPauseIconNode
+    private let playPausePackIcon = ASImageNode()
     
     private var currentOrder: MusicPlaybackSettingsOrder?
     private let orderButton: IconButtonNode
@@ -308,6 +314,7 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
         super.init()
         
         self.addSubnode(self.backgroundNode)
+        self.addSubnode(self.styledBackgroundNode)
                 
         self.addSubnode(self.albumArtNode)
         //self.addSubnode(self.titleNode)
@@ -326,6 +333,8 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
         self.addSubnode(self.forwardButton)
         self.addSubnode(self.playPauseButton)
         self.playPauseButton.addSubnode(self.playPauseIconNode)
+        self.playPausePackIcon.contentMode = .scaleAspectFit
+        self.playPauseButton.addSubnode(self.playPausePackIcon)
         self.addSubnode(self.rateButton)
         
         //self.addSubnode(self.separatorNode)
@@ -699,7 +708,7 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
             return
         }
         
-        let sideInset: CGFloat = 20.0
+        let sideInset = (self.presentationData.theme.exteraAppearance ?? ExteraGlobalAppearance.current).horizontalInset(20)
         
         let infoLabelsLeftInset: CGFloat = 53.0
         let infoLabelsRightInset: CGFloat = 32.0
@@ -741,7 +750,7 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
         transition.updateFrame(node: self.titleNode, frame: CGRect(origin: CGPoint(x: self.isExpanded ? floor((width - titleLayout.size.width) / 2.0) : (leftInset + sideInset + infoLabelsLeftInset), y: infoVerticalOrigin + 1.0), size: titleLayout.size))
         let _ = titleApply()
         
-        let descriptionFrame = CGRect(origin: CGPoint(x: self.isExpanded ? floor((width - descriptionLayout.size.width) / 2.0) : (leftInset + sideInset + infoLabelsLeftInset), y: infoVerticalOrigin + 24.0), size: descriptionLayout.size)
+        let descriptionFrame = CGRect(origin: CGPoint(x: self.isExpanded ? floor((width - descriptionLayout.size.width) / 2.0) : (leftInset + sideInset + infoLabelsLeftInset), y: infoVerticalOrigin + max(24.0, titleLayout.size.height + 3.0)), size: descriptionLayout.size)
         transition.updateFrame(node: self.descriptionNode, frame: descriptionFrame)
         let _ = descriptionApply()
         
@@ -765,7 +774,13 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
     }
     
     private func updatePlayPauseButton(paused: Bool, animated: Bool) {
-        self.playPauseIconNode.customColor = self.presentationData.theme.list.itemPrimaryTextColor
+        let appearance = self.presentationData.theme.exteraAppearance ?? ExteraGlobalAppearance.current
+        let color = self.presentationData.theme.list.itemPrimaryTextColor
+        let image = appearance.iconPack.replacementImage(forAsset: paused ? "GlobalMusicPlayer/Play" : "GlobalMusicPlayer/Pause")
+        self.playPausePackIcon.image = image?.withTintColor(color, renderingMode: .alwaysOriginal)
+        self.playPauseIconNode.isHidden = image != nil
+        self.playPauseIconNode.customColor = color
+        let animated = animated && image == nil && ExteraMotion().forTarget(.menus).allowsMotion
         if paused {
             self.playPauseIconNode.enqueueState(.play, animated: animated)
         } else {
@@ -804,11 +819,10 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
     
     static let basePanelHeight: CGFloat = 190.0
     
-    static func heightForLayout(width: CGFloat, leftInset: CGFloat, rightInset: CGFloat, bottomInset: CGFloat, maxHeight: CGFloat, isExpanded: Bool, savedMusic: Bool?) -> CGFloat {
+    private static func heightForLayout(width: CGFloat, leftInset: CGFloat, rightInset: CGFloat, bottomInset: CGFloat, maxHeight: CGFloat, isExpanded: Bool, savedMusic: Bool?, expandedSideInset: CGFloat) -> CGFloat {
         var panelHeight: CGFloat = OverlayAudioPlayerControlsNode.basePanelHeight
         if isExpanded {
-            let sideInset: CGFloat = 20.0
-            panelHeight += width - leftInset - rightInset - sideInset * 2.0 + 24.0
+            panelHeight += max(0, width - leftInset - rightInset - expandedSideInset * 2.0) + 24.0
         }
         var height = min(panelHeight, maxHeight)
         if let _ = savedMusic {
@@ -837,12 +851,15 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
             transition = .immediate
         }
         
-        let finalPanelHeight = OverlayAudioPlayerControlsNode.heightForLayout(width: width, leftInset: leftInset, rightInset: rightInset, bottomInset: bottomInset, maxHeight: maxHeight, isExpanded: self.isExpanded, savedMusic: savedMusic)
-        let panelHeight = OverlayAudioPlayerControlsNode.heightForLayout(width: width, leftInset: leftInset, rightInset: rightInset, bottomInset: bottomInset, maxHeight: maxHeight, isExpanded: self.isExpanded, savedMusic: nil)
+        let appearance = self.presentationData.theme.exteraAppearance ?? ExteraGlobalAppearance.current
+        let expandedSideInset = appearance.horizontalInset(20)
+        let finalPanelHeight = OverlayAudioPlayerControlsNode.heightForLayout(width: width, leftInset: leftInset, rightInset: rightInset, bottomInset: bottomInset, maxHeight: maxHeight, isExpanded: self.isExpanded, savedMusic: savedMusic, expandedSideInset: expandedSideInset)
+        let panelHeight = OverlayAudioPlayerControlsNode.heightForLayout(width: width, leftInset: leftInset, rightInset: rightInset, bottomInset: bottomInset, maxHeight: maxHeight, isExpanded: self.isExpanded, savedMusic: nil, expandedSideInset: expandedSideInset)
         
         transition.updateFrame(node: self.separatorNode, frame: CGRect(origin: CGPoint(x: 0.0, y: panelHeight), size: CGSize(width: width, height: UIScreenPixel)))
                 
-        let sideInset: CGFloat = 16.0
+        let sideInset = appearance.horizontalInset(16)
+        self.separatorNode.isHidden = appearance.geometry.dividers == .hidden
         let sideButtonsInset: CGFloat = sideInset + 60.0
         
         let infoVerticalOrigin: CGFloat = 21.0
@@ -853,7 +870,7 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
         
         let albumArtSize = CGSize(width: 46.0, height: 46.0)
         let makeAlbumArtLayout = self.albumArtNode.asyncLayout()
-        let applyAlbumArt = makeAlbumArtLayout(TransformImageArguments(corners: ImageCorners(radius: 10.0), imageSize: albumArtSize, boundingSize: albumArtSize, intrinsicInsets: UIEdgeInsets()))
+        let applyAlbumArt = makeAlbumArtLayout(TransformImageArguments(corners: ImageCorners(radius: appearance.controlRadius(10, height: albumArtSize.height)), imageSize: albumArtSize, boundingSize: albumArtSize, intrinsicInsets: UIEdgeInsets()))
         applyAlbumArt()
         let albumArtFrame = CGRect(origin: CGPoint(x: leftInset + sideInset, y: infoVerticalOrigin - 3.0), size: albumArtSize)
         transition.updateFrame(node: self.albumArtNode, frame: albumArtFrame)
@@ -882,6 +899,16 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
         transition.updateFrame(node: self.rateButton, frame: CGRect(origin: CGPoint(x: width - sideInset - rightInset - rateRightOffset - 38.0, y: scrubberVerticalOrigin + 10.0 + rightLabelVerticalOffset - 6.0 + UIScreenPixel), size: CGSize(width: 24.0, height: 44.0)))
         
         transition.updateFrame(node: self.backgroundNode, frame: CGRect(origin: CGPoint(x: 0.0, y: -8.0), size: CGSize(width: width, height: finalPanelHeight + 8.0)))
+        let isStyled = appearance.style != .telegram
+        self.backgroundNode.isHidden = isStyled
+        self.styledBackgroundNode.isHidden = !isStyled
+        if isStyled, let material = self.styledBackgroundNode.view as? ExteraMaterialView {
+            let theme = self.presentationData.theme
+            material.update(style: appearance.style, fill: theme.list.modalPlainBackgroundColor, tint: theme.list.itemAccentColor,
+                dark: theme.overallDarkAppearance, radius: appearance.sectionRadius ?? (appearance.style == .classic ? 12 : 22))
+            transition.updateFrame(node: self.styledBackgroundNode, frame: CGRect(x: 0, y: 0, width: width, height: finalPanelHeight))
+        }
+
         
         let buttonSize = CGSize(width: 64.0, height: 64.0)
         let buttonsWidth = min(width - leftInset - rightInset - sideButtonsInset * 2.0, 320.0)
@@ -896,6 +923,7 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
         let playPauseFrame = CGRect(origin: CGPoint(x: buttonsRect.minX + floor((buttonsRect.width - buttonSize.width) / 2.0), y: buttonsRect.minY), size: buttonSize)
         transition.updateFrame(node: self.playPauseButton, frame: playPauseFrame)
         transition.updateFrame(node: self.playPauseIconNode, frame: CGRect(origin: CGPoint(x: -6.0, y: -6.0), size: CGSize(width: 76.0, height: 76.0)))
+        transition.updateFrame(node: self.playPausePackIcon, frame: CGRect(x: 16, y: 16, width: 32, height: 32))
                                  
         if let savedMusic {
             var profileAudioTransition = transition

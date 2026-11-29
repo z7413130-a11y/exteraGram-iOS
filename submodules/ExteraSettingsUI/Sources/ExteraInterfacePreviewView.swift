@@ -87,7 +87,7 @@ final class ExteraInterfacePreviewView: UIView {
                 guard let self else { return }
                 self.selectedTab = tab
                 self.caption.text = tab.title(self.strings)
-                self.updateBar(transition: UIAccessibility.isReduceMotionEnabled ? .immediate : .spring(duration: 0.3))
+                self.updateBar(transition: exteraTabSelectionTransition(config.motion))
             }, doubleTapAction: nil, contextAction: nil)
         }
         let size = self.bar.update(transition: transition, component: AnyComponent(TabBarComponent(

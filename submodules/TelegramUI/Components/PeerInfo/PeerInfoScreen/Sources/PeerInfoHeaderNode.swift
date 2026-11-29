@@ -1,3 +1,4 @@
+import ExteraSettings
 import Foundation
 import UIKit
 import AsyncDisplayKit
@@ -1433,13 +1434,15 @@ final class PeerInfoHeaderNode: ASDisplayNode {
             usernameString = ("", MultiScaleTextState.Attributes(font: Font.regular(16.0), color: .white))
         }
         
-        let textSideInset: CGFloat = 36.0
+        let appearance = presentationData.theme.exteraAppearance ?? ExteraGlobalAppearance.current
+        let textSideInset = appearance.horizontalInset(36)
         let expandedAvatarHeight: CGFloat = expandedAvatarListSize.height
         
         var titleConstrainedSize = CGSize(width: width - stripLeft - stripRight - textSideInset * 2.0 - (isPremium || isVerified || isFake ? 20.0 : 0.0), height: .greatestFiniteMagnitude)
         if self.navigationRowRightButtonCount > 1 {
             titleConstrainedSize.width -= 60.0
         }
+        titleConstrainedSize.width = max(1, titleConstrainedSize.width)
         
         let titleNodeLayout = self.titleNode.updateLayout(text: titleStringText, states: [
             TitleNodeStateRegular: MultiScaleTextState(attributes: titleAttributes, constrainedSize: titleConstrainedSize),
@@ -2302,7 +2305,15 @@ final class PeerInfoHeaderNode: ASDisplayNode {
         
         transition.updateFrameAdditive(node: self.buttonsBackgroundNode, frame: CGRect(origin: CGPoint(x: 0.0, y: buttonRightOrigin.y), size: CGSize(width: width, height: buttonSize.height + 40.0)))
         self.buttonsBackgroundNode.update(size: self.buttonsBackgroundNode.bounds.size, transition: transition)
-        self.buttonsBackgroundNode.updateColor(color: contentButtonBackgroundColor, enableBlur: true, transition: transition)
+        let reducesEffects = UIAccessibility.isReduceTransparencyEnabled || ProcessInfo.processInfo.isLowPowerModeEnabled
+        switch appearance.style {
+        case .telegram:
+            self.buttonsBackgroundNode.updateColor(color: contentButtonBackgroundColor, enableBlur: true, transition: transition)
+        case .classic:
+            self.buttonsBackgroundNode.updateColor(color: contentButtonBackgroundColor.withAlphaComponent(0.93), enableBlur: false, transition: transition)
+        case .liquidGlass:
+            self.buttonsBackgroundNode.updateColor(color: contentButtonBackgroundColor.withAlphaComponent(reducesEffects ? 1 : 0.45), enableBlur: !reducesEffects, transition: transition)
+        }
         if isReduceTransparencyEnabled() {
             self.buttonsBackgroundNode.alpha = 0.1
         }

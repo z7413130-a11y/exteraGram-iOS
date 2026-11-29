@@ -1,3 +1,4 @@
+import ExteraSettings
 import Foundation
 import UIKit
 import Display
@@ -153,9 +154,14 @@ public final class ListItemSliderSelectorComponent: Component {
             self.component = component
             self.state = state
             
-            let sideInset: CGFloat = 13.0
-            let titleSideInset: CGFloat = 20.0
-            let titleClippingSideInset: CGFloat = 14.0
+            let appearance = component.theme.exteraAppearance ?? ExteraGlobalAppearance.current
+            let sideInset = appearance.horizontalInset(13)
+            let titleSideInset = appearance.horizontalInset(20)
+            let titleClippingSideInset = appearance.horizontalInset(14)
+            let typography = appearance.typography
+            let allowNative = component.preferNative && appearance.style != .classic
+            let trackHeight: CGFloat? = appearance.style == .liquidGlass ? 6 : nil
+            let knobSize: CGFloat? = appearance.style == .liquidGlass ? 26 : nil
             
             let titleAreaWidth: CGFloat = availableSize.width - titleSideInset * 2.0
             
@@ -189,7 +195,7 @@ public final class ListItemSliderSelectorComponent: Component {
                     let titleSize = title.update(
                         transition: .immediate,
                         component: AnyComponent(MultilineTextComponent(
-                            text: .plain(NSAttributedString(string: discrete.values[i], font: Font.regular(13.0), textColor: component.theme.list.itemSecondaryTextColor))
+                            text: .plain(NSAttributedString(string: discrete.values[i], font: typography.font(Font.regular(13.0), weight: .regular), textColor: component.theme.list.itemSecondaryTextColor))
                         )),
                         environment: {},
                         containerSize: CGSize(width: 100.0, height: 100.0)
@@ -230,7 +236,7 @@ public final class ListItemSliderSelectorComponent: Component {
                     let titleSize = title.update(
                         transition: .immediate,
                         component: AnyComponent(MultilineTextComponent(
-                            text: .plain(NSAttributedString(string: i == 0 ? continuous.lowerBoundTitle : continuous.upperBoundTitle, font: Font.regular(13.0), textColor: component.theme.list.itemSecondaryTextColor))
+                            text: .plain(NSAttributedString(string: i == 0 ? continuous.lowerBoundTitle : continuous.upperBoundTitle, font: typography.font(Font.regular(13.0), weight: .regular), textColor: component.theme.list.itemSecondaryTextColor))
                         )),
                         environment: {},
                         containerSize: CGSize(width: 100.0, height: 100.0)
@@ -272,7 +278,7 @@ public final class ListItemSliderSelectorComponent: Component {
                 let mainTitleSize = mainTitle.update(
                     transition: .immediate,
                     component: AnyComponent(MultilineTextComponent(
-                        text: .plain(NSAttributedString(string: title, font: Font.regular(16.0), textColor: component.theme.list.itemPrimaryTextColor))
+                        text: .plain(NSAttributedString(string: title, font: typography.font(Font.regular(16.0), weight: .regular), textColor: component.theme.list.itemPrimaryTextColor))
                     )),
                     environment: {},
                     containerSize: CGSize(width: 100.0, height: 100.0)
@@ -294,7 +300,7 @@ public final class ListItemSliderSelectorComponent: Component {
                     secondaryTitleSize = secondaryTitle.update(
                         transition: .immediate,
                         component: AnyComponent(MultilineTextComponent(
-                            text: .plain(NSAttributedString(string: secondaryTitleValue, font: Font.regular(12.0), textColor: component.theme.list.itemSecondaryTextColor))
+                            text: .plain(NSAttributedString(string: secondaryTitleValue, font: typography.font(Font.regular(12.0), weight: .regular), textColor: component.theme.list.itemSecondaryTextColor))
                         )),
                         environment: {},
                         containerSize: CGSize(width: 100.0, height: 100.0)
@@ -377,10 +383,14 @@ public final class ListItemSliderSelectorComponent: Component {
                                 discrete.selectedIndexUpdated(value)
                             })
                         ),
-                        useNative: component.preferNative,
+                        useNative: allowNative,
                         trackBackgroundColor: component.theme.list.controlSecondaryColor,
                         trackForegroundColor: component.theme.list.itemAccentColor,
                         minTrackForegroundColor: component.theme.list.itemAccentColor.mixedWith(component.theme.list.itemBlocksBackgroundColor, alpha: 0.6),
+                        knobSize: knobSize,
+                        knobColor: knobSize == nil ? nil : component.theme.list.itemBlocksBackgroundColor,
+                        trackHeight: trackHeight,
+                        useLegacyKnob: appearance.style == .classic,
                         accessibilityLabel: component.accessibilityLabel,
                         accessibilityValue: component.accessibilityLabel != nil ? accessibilityValueText : nil
                     )),
@@ -401,10 +411,14 @@ public final class ListItemSliderSelectorComponent: Component {
                                 continuous.valueUpdated(value)
                             })
                         ),
-                        useNative: component.preferNative,
+                        useNative: allowNative,
                         trackBackgroundColor: component.theme.list.controlSecondaryColor,
                         trackForegroundColor: component.theme.list.itemAccentColor,
                         minTrackForegroundColor: component.theme.list.itemAccentColor.mixedWith(component.theme.list.itemBlocksBackgroundColor, alpha: 0.6),
+                        knobSize: knobSize,
+                        knobColor: knobSize == nil ? nil : component.theme.list.itemBlocksBackgroundColor,
+                        trackHeight: trackHeight,
+                        useLegacyKnob: appearance.style == .classic,
                         accessibilityLabel: component.accessibilityLabel,
                         accessibilityValue: component.accessibilityLabel != nil ? accessibilityValueText : nil
                     )),

@@ -40,7 +40,7 @@ func exteraMotionController(context: AccountContext) -> ViewController {
         let data = ItemListPresentationData(presentation)
         let config = ExteraNavigationAppearance(store: store, previewingBoth: true)
         var rows = [
-            SettingsRow(stableId: -1, section: 0, title: "", kind: .preview(.motion(config.motion))),
+            SettingsRow(stableId: -1, section: 0, title: "", kind: .preview(.motion(config.motion)), previewAccount: ExteraPreviewAccount(context: context)),
             SettingsRow(stableId: 0, section: 1, title: strings.text("Animation style", "Стиль анимации"), kind: .disclosure(config.motion.style.title(strings))),
         ]
         if config.motion.style != .minimal {

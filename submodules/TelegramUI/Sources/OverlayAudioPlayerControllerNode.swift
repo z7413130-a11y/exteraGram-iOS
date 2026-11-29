@@ -1,3 +1,4 @@
+import ExteraSettings
 import Foundation
 import UIKit
 import Display
@@ -739,6 +740,9 @@ final class OverlayAudioPlayerControllerNode: ViewControllerTracingNode, ASGestu
         self.collapseNode.setImage(generateCollapseIcon(theme: self.presentationData.theme), for: [])
         
         self.controlsNode.updatePresentationData(self.presentationData)
+        if let layout = self.validLayout {
+            self.containerLayoutUpdated(layout, transition: .immediate)
+        }
     }
     
     private func dismissAllTooltips() {
@@ -1142,19 +1146,25 @@ final class OverlayAudioPlayerControllerNode: ViewControllerTracingNode, ASGestu
     }
     
     func animateIn() {
-        self.layer.animateBoundsOriginYAdditive(from: -self.bounds.size.height, to: 0.0, duration: 0.3, timingFunction: kCAMediaTimingFunctionSpring)
-        self.dimNode.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.2)
-        self.dimNode.layer.animatePosition(from: CGPoint(x: 0.0, y: -self.bounds.size.height), to: CGPoint(), duration: 0.3, timingFunction: kCAMediaTimingFunctionSpring, removeOnCompletion: true, additive: true)
+        let motion = ExteraMotion().forTarget(.menus)
+        guard motion.allowsMotion else { return }
+        let duration = motion.duration(0.3)
+        self.layer.animateBoundsOriginYAdditive(from: -self.bounds.size.height, to: 0.0, duration: duration, timingFunction: kCAMediaTimingFunctionSpring)
+        self.dimNode.layer.animateAlpha(from: 0.0, to: 1.0, duration: motion.duration(0.2))
+        self.dimNode.layer.animatePosition(from: CGPoint(x: 0.0, y: -self.bounds.size.height), to: CGPoint(), duration: duration, timingFunction: kCAMediaTimingFunctionSpring, removeOnCompletion: true, additive: true)
     }
     
     func animateOut(completion: (() -> Void)?) {
         self.dismissAllTooltips()
+        let motion = ExteraMotion().forTarget(.menus)
+        guard motion.allowsMotion else { completion?(); return }
+        let duration = motion.duration(0.3)
         
-        self.layer.animateBoundsOriginYAdditive(from: self.bounds.origin.y, to: -self.bounds.size.height, duration: 0.3, timingFunction: kCAMediaTimingFunctionSpring, removeOnCompletion: false, completion: { _ in
+        self.layer.animateBoundsOriginYAdditive(from: self.bounds.origin.y, to: -self.bounds.size.height, duration: duration, timingFunction: kCAMediaTimingFunctionSpring, removeOnCompletion: false, completion: { _ in
             completion?()
         })
-        self.dimNode.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.2, removeOnCompletion: false)
-        self.dimNode.layer.animatePosition(from: CGPoint(), to: CGPoint(x: 0.0, y: -self.bounds.size.height), duration: 0.3, timingFunction: kCAMediaTimingFunctionSpring, removeOnCompletion: false, additive: true)
+        self.dimNode.layer.animateAlpha(from: 1.0, to: 0.0, duration: motion.duration(0.2), removeOnCompletion: false)
+        self.dimNode.layer.animatePosition(from: CGPoint(), to: CGPoint(x: 0.0, y: -self.bounds.size.height), duration: duration, timingFunction: kCAMediaTimingFunctionSpring, removeOnCompletion: false, additive: true)
     }
     
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {

@@ -1,3 +1,4 @@
+import ExteraSettings
 import Foundation
 import UIKit
 import Display
@@ -176,7 +177,8 @@ public struct ChatTextFontAttributes: OptionSet, Hashable, Sequence {
     }
 }
 
-public func textAttributedStringForStateText(context: AnyObject, stateText: NSAttributedString, fontSize: CGFloat, textColor: UIColor, accentTextColor: UIColor, writingDirection: NSWritingDirection?, spoilersRevealed: Bool, availableEmojis: Set<String>, emojiViewProvider: ((ChatTextInputTextCustomEmojiAttribute) -> UIView)?, makeCollapsedQuoteAttachment: ((NSAttributedString, ChatInputTextCollapsedQuoteAttributes) -> ChatInputTextCollapsedQuoteAttachment)?) -> NSAttributedString {
+public func textAttributedStringForStateText(context: AnyObject, stateText: NSAttributedString, fontSize: CGFloat, textColor: UIColor, accentTextColor: UIColor, writingDirection: NSWritingDirection?, spoilersRevealed: Bool, availableEmojis: Set<String>, emojiViewProvider: ((ChatTextInputTextCustomEmojiAttribute) -> UIView)?, applyEmojiStyle: Bool = true, makeCollapsedQuoteAttachment: ((NSAttributedString, ChatInputTextCollapsedQuoteAttributes) -> ChatInputTextCollapsedQuoteAttachment)?) -> NSAttributedString {
+    let typography = ExteraGlobalAppearance.current.typography
     let quoteAttributes = ChatInputTextCollapsedQuoteAttributes(
         context: context,
         fontSize: round(fontSize * 0.8235294117647058),
@@ -225,7 +227,7 @@ public func textAttributedStringForStateText(context: AnyObject, stateText: NSAt
     let result = NSMutableAttributedString(string: stateText.string)
     let fullRange = NSRange(location: 0, length: result.length)
     
-    result.addAttribute(NSAttributedString.Key.font, value: Font.regular(fontSize), range: fullRange)
+    result.addAttribute(NSAttributedString.Key.font, value: typography.font(Font.regular(fontSize), weight: .regular, scalesSize: false), range: fullRange)
     result.addAttribute(NSAttributedString.Key.foregroundColor, value: textColor, range: fullRange)
     let style = NSMutableParagraphStyle()
     if let writingDirection = writingDirection {
@@ -307,12 +309,15 @@ public func textAttributedStringForStateText(context: AnyObject, stateText: NSAt
             }
             
             if let font = font {
+                let font = fontAttributes.contains(.monospace) ? font : typography.font(font,
+                    weight: fontAttributes.contains(.bold) ? .semibold : .regular,
+                    italic: fontAttributes.contains(.italic), scalesSize: false)
                 result.addAttribute(NSAttributedString.Key.font, value: font, range: range)
             }
         }
     })
     
-    return result
+    return applyEmojiStyle ? typography.emojiStyle.applying(to: result, keepingAttribute: ChatTextInputAttributes.customEmoji) : result
 }
 
 public final class ChatTextInputTextMentionAttribute: NSObject {
@@ -822,14 +827,14 @@ public func refreshChatTextInputAttributes(context: AnyObject, textView: UITextV
     var attributedText = NSMutableAttributedString(attributedString: stateAttributedStringForText(initialAttributedText))
     refreshTextMentions(text: text, initialAttributedText: initialAttributedText, attributedText: attributedText, fullRange: fullRange)
     
-    var resultAttributedText = textAttributedStringForStateText(context: context, stateText: attributedText, fontSize: baseFontSize, textColor: primaryTextColor, accentTextColor: accentTextColor, writingDirection: writingDirection, spoilersRevealed: spoilersRevealed, availableEmojis: availableEmojis, emojiViewProvider: emojiViewProvider, makeCollapsedQuoteAttachment: makeCollapsedQuoteAttachment)
+    var resultAttributedText = textAttributedStringForStateText(context: context, stateText: attributedText, fontSize: baseFontSize, textColor: primaryTextColor, accentTextColor: accentTextColor, writingDirection: writingDirection, spoilersRevealed: spoilersRevealed, availableEmojis: availableEmojis, emojiViewProvider: emojiViewProvider, applyEmojiStyle: false, makeCollapsedQuoteAttachment: makeCollapsedQuoteAttachment)
     
     text = resultAttributedText.string as NSString
     fullRange = NSRange(location: 0, length: text.length)
     attributedText = NSMutableAttributedString(attributedString: stateAttributedStringForText(resultAttributedText))
     refreshTextUrls(text: text, initialAttributedText: resultAttributedText, attributedText: attributedText, fullRange: fullRange)
     
-    resultAttributedText = textAttributedStringForStateText(context: context, stateText: attributedText, fontSize: baseFontSize, textColor: primaryTextColor, accentTextColor: accentTextColor, writingDirection: writingDirection, spoilersRevealed: spoilersRevealed, availableEmojis: availableEmojis, emojiViewProvider: emojiViewProvider, makeCollapsedQuoteAttachment: makeCollapsedQuoteAttachment)
+    resultAttributedText = textAttributedStringForStateText(context: context, stateText: attributedText, fontSize: baseFontSize, textColor: primaryTextColor, accentTextColor: accentTextColor, writingDirection: writingDirection, spoilersRevealed: spoilersRevealed, availableEmojis: availableEmojis, emojiViewProvider: emojiViewProvider, applyEmojiStyle: false, makeCollapsedQuoteAttachment: makeCollapsedQuoteAttachment)
     
     text = resultAttributedText.string as NSString
     fullRange = NSRange(location: 0, length: text.length)
@@ -1046,8 +1051,9 @@ public func refreshGenericTextInputAttributes(context: AnyObject, textView: UITe
 }
 
 public func refreshChatTextInputTypingAttributes(_ textView: UITextView, textColor: UIColor, baseFontSize: CGFloat) {
+    let typography = ExteraGlobalAppearance.current.typography
     var filteredAttributes: [NSAttributedString.Key: Any] = [
-        NSAttributedString.Key.font: Font.regular(baseFontSize),
+        NSAttributedString.Key.font: typography.font(Font.regular(baseFontSize), weight: .regular, scalesSize: false),
         NSAttributedString.Key.foregroundColor: textColor
     ]
     let style = NSMutableParagraphStyle()

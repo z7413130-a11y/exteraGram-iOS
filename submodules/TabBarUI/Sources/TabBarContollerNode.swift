@@ -290,20 +290,8 @@ final class TabBarControllerNode: ASDisplayNode {
         var tabBarTransition = ComponentTransition(transition)
         if self.isChangingSelectedIndex {
             self.isChangingSelectedIndex = false
-            if let motion = self.exteraAppearance?.motion.forTarget(.tabs) {
-                let duration = motion.duration(0.4)
-                if !motion.allowsMotion {
-                    tabBarTransition = .immediate
-                } else {
-                    switch motion.style {
-                    case .telegram: tabBarTransition = .spring(duration: duration)
-                    case .spring: tabBarTransition = ComponentTransition(animation: .curve(duration: duration, curve: .custom(0.2, 0.90 + Float(motion.springStrength) / 400, 0.29, 1.0)))
-                    case .smooth: tabBarTransition = .easeInOut(duration: duration)
-                    case .system: tabBarTransition = ComponentTransition(animation: .curve(duration: duration, curve: .slide))
-                    case .scale: tabBarTransition = .easeInOut(duration: duration * 0.65)
-                    case .minimal: tabBarTransition = .immediate
-                    }
-                }
+            if let motion = self.exteraAppearance?.motion {
+                tabBarTransition = exteraTabSelectionTransition(motion)
             } else {
                 tabBarTransition = .spring(duration: 0.4)
             }

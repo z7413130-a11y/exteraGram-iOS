@@ -6,6 +6,7 @@ import TelegramPresentationData
 import SwiftSignalKit
 import Markdown
 import ContextUI
+import ExteraSettings
 
 public final class ContextActionNode: ASDisplayNode, ContextActionNodeProtocol {
     private var presentationData: PresentationData
@@ -41,11 +42,12 @@ public final class ContextActionNode: ASDisplayNode, ContextActionNodeProtocol {
         self.requestLayout = requestLayout
         self.requestUpdateAction = requestUpdateAction
         
-        let textFont = Font.regular(presentationData.listsFontSize.baseDisplaySize)
-        let smallTextFont = Font.regular(floor(presentationData.listsFontSize.baseDisplaySize * 14.0 / 17.0))
+        let typography = presentationData.theme.exteraAppearance?.typography ?? ExteraTypography()
+        let textFont = typography.font(Font.regular(presentationData.listsFontSize.baseDisplaySize), weight: .regular)
+        let smallTextFont = typography.font(Font.regular(floor(presentationData.listsFontSize.baseDisplaySize * 14.0 / 17.0)), weight: .regular)
         
-        let boldTextFont = Font.semibold(presentationData.listsFontSize.baseDisplaySize)
-        let smallBoldTextFont = Font.semibold(floor(presentationData.listsFontSize.baseDisplaySize * 14.0 / 17.0))
+        let boldTextFont = typography.font(Font.semibold(presentationData.listsFontSize.baseDisplaySize), weight: .semibold)
+        let smallBoldTextFont = typography.font(Font.semibold(floor(presentationData.listsFontSize.baseDisplaySize * 14.0 / 17.0)), weight: .semibold)
         
         self.backgroundNode = ASDisplayNode()
         self.backgroundNode.isAccessibilityElement = false
@@ -83,7 +85,7 @@ public final class ContextActionNode: ASDisplayNode, ContextActionNodeProtocol {
             titleBoldFont = customFont
         }
         
-        let subtitleFont = Font.regular(presentationData.listsFontSize.baseDisplaySize * 14.0 / 17.0)
+        let subtitleFont = typography.font(Font.regular(presentationData.listsFontSize.baseDisplaySize * 14.0 / 17.0), weight: .regular)
         
         if action.parseMarkdown {
             let attributedText = parseMarkdownIntoAttributedString(action.text, attributes: MarkdownAttributes(body: MarkdownAttributeSet(font: titleFont, textColor: textColor), bold: MarkdownAttributeSet(font: titleBoldFont, textColor: textColor), link: MarkdownAttributeSet(font: titleFont, textColor: textColor), linkAttribute: { _ in
@@ -91,7 +93,7 @@ public final class ContextActionNode: ASDisplayNode, ContextActionNodeProtocol {
             }))
             self.textNode.attributedText = attributedText
         } else {
-            self.textNode.attributedText = NSAttributedString(string: action.text, font: titleFont, textColor: textColor)
+            self.textNode.attributedText = typography.emojiStyle.applying(to: NSAttributedString(string: action.text, font: titleFont, textColor: textColor))
         }
         
         switch action.textLayout {
@@ -341,8 +343,9 @@ public final class ContextActionNode: ASDisplayNode, ContextActionNodeProtocol {
             textColor = presentationData.theme.contextMenu.primaryColor.withMultipliedAlpha(0.4)
         }
         
-        let textFont = Font.regular(presentationData.listsFontSize.baseDisplaySize)
-        let smallTextFont = Font.regular(floor(presentationData.listsFontSize.baseDisplaySize * 14.0 / 17.0))
+        let typography = presentationData.theme.exteraAppearance?.typography ?? ExteraTypography()
+        let textFont = typography.font(Font.regular(presentationData.listsFontSize.baseDisplaySize), weight: .regular)
+        let smallTextFont = typography.font(Font.regular(floor(presentationData.listsFontSize.baseDisplaySize * 14.0 / 17.0)), weight: .regular)
         let titleFont: UIFont
         switch self.action.textFont {
         case .regular:
@@ -353,9 +356,9 @@ public final class ContextActionNode: ASDisplayNode, ContextActionNodeProtocol {
             titleFont = customFont
         }
         
-        self.textNode.attributedText = NSAttributedString(string: self.action.text, font: titleFont, textColor: textColor)
+        self.textNode.attributedText = typography.emojiStyle.applying(to: NSAttributedString(string: self.action.text, font: titleFont, textColor: textColor))
         
-        let subtitleFont = Font.regular(presentationData.listsFontSize.baseDisplaySize * 13.0 / 17.0)
+        let subtitleFont = typography.font(Font.regular(presentationData.listsFontSize.baseDisplaySize * 13.0 / 17.0), weight: .regular)
         switch self.action.textLayout {
         case let .secondLineWithValue(value):
             self.statusNode?.attributedText = NSAttributedString(string: value, font: subtitleFont, textColor: presentationData.theme.contextMenu.secondaryColor)
@@ -393,8 +396,9 @@ public final class ContextActionNode: ASDisplayNode, ContextActionNodeProtocol {
             textColor = self.presentationData.theme.contextMenu.primaryColor.withMultipliedAlpha(0.4)
         }
 
-        let textFont = Font.regular(self.presentationData.listsFontSize.baseDisplaySize)
-        let smallTextFont = Font.regular(floor(presentationData.listsFontSize.baseDisplaySize * 14.0 / 17.0))
+        let typography = self.presentationData.theme.exteraAppearance?.typography ?? ExteraTypography()
+        let textFont = typography.font(Font.regular(self.presentationData.listsFontSize.baseDisplaySize), weight: .regular)
+        let smallTextFont = typography.font(Font.regular(floor(presentationData.listsFontSize.baseDisplaySize * 14.0 / 17.0)), weight: .regular)
         let titleFont: UIFont
         switch self.action.textFont {
         case .regular:
@@ -405,7 +409,7 @@ public final class ContextActionNode: ASDisplayNode, ContextActionNodeProtocol {
             titleFont = customFont
         }
 
-        self.textNode.attributedText = NSAttributedString(string: self.action.text, font: titleFont, textColor: textColor)
+        self.textNode.attributedText = typography.emojiStyle.applying(to: NSAttributedString(string: self.action.text, font: titleFont, textColor: textColor))
 
         if self.action.iconSource == nil {
             self.iconNode.image = self.action.icon(self.presentationData.theme)

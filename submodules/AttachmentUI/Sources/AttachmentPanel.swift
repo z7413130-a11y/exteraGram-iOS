@@ -1,4 +1,5 @@
 import Foundation
+import AppBundle
 import UIKit
 import AsyncDisplayKit
 import Display
@@ -30,6 +31,7 @@ import OverlayStatusController
 import UndoUI
 import TabSelectionRecognizer
 import EmojiTextAttachmentView
+import ExteraSettings
 
 private let legacyButtonSize = CGSize(width: 88.0, height: 49.0)
 private let glassButtonSize = CGSize(width: 72.0, height: 62.0)
@@ -95,6 +97,7 @@ private final class IconComponent: Component {
 
     public final class View: UIImageView {
         private var component: IconComponent?
+        private var iconGeneration: UInt64?
         private var disposable: Disposable?
 
         override init(frame: CGRect) {
@@ -110,7 +113,9 @@ private final class IconComponent: Component {
         }
 
         func update(component: IconComponent, availableSize: CGSize, transition: ComponentTransition) -> CGSize {
-            if self.component?.name != component.name || self.component?.fileReference?.media.fileId != component.fileReference?.media.fileId || self.component?.tintColor != component.tintColor {
+            let generation = getAppBundleIconGeneration()
+            if self.component?.name != component.name || self.component?.fileReference?.media.fileId != component.fileReference?.media.fileId || self.component?.tintColor != component.tintColor || (component.fileReference == nil && self.iconGeneration != generation) {
+                self.iconGeneration = generation
                 if let fileReference = component.fileReference {
                     let previousName = self.component?.name ?? ""
                     if !previousName.isEmpty {
@@ -130,6 +135,8 @@ private final class IconComponent: Component {
                         }
                     }).strict()
                 } else {
+                    self.disposable?.dispose()
+                    self.disposable = nil
                     if let tintColor = component.tintColor {
                         self.image = generateTintedImage(image: UIImage(bundleImageName: component.name), color: tintColor, backgroundColor: nil)
                     } else {
@@ -391,21 +398,22 @@ private final class AttachButtonComponent: CombinedComponent {
                 )
             }
 
+            let typography = component.theme.exteraAppearance?.typography ?? ExteraTypography()
             let titleFont: UIFont
             switch component.style {
             case .glass:
-                titleFont = Font.medium(10.0)
+                titleFont = typography.font(Font.medium(10.0), weight: .medium)
             case .legacy:
-                titleFont = Font.regular(10.0)
+                titleFont = typography.font(Font.regular(10.0), weight: .regular)
             }
 
             let title = title.update(
                 component: MultilineTextComponent(
-                    text: .plain(NSAttributedString(
+                    text: .plain(typography.emojiStyle.applying(to: NSAttributedString(
                         string: name,
                         font: titleFont,
                         textColor: context.component.isSelected ? component.theme.rootController.tabBar.selectedTextColor : component.theme.rootController.tabBar.textColor,
-                        paragraphAlignment: .center)),
+                        paragraphAlignment: .center))),
                     horizontalAlignment: .center,
                     truncationType: .end,
                     maximumNumberOfLines: 1
@@ -2733,7 +2741,14 @@ final class AttachmentPanel: ASDisplayNode, ASScrollViewDelegate, ASGestureRecog
             }
             let backgroundOriginX: CGFloat = isSelecting ? panelSideInset : tabBarFrame.minX
 
-            backgroundView.update(size: panelSize, cornerRadius: cornerRadius, isDark: self.presentationData.theme.overallDarkAppearance, tintColor: .init(kind: .panel), isInteractive: true, transition: ComponentTransition(transition))
+            let theme = self.presentationData.theme
+            let tintColor: GlassBackgroundView.TintColor
+            if self.customBottomPanelBackgroundColor != nil {
+                tintColor = .init(kind: .panel)
+            } else {
+                tintColor = GlassBackgroundView.TintColor(kind: .panel).applyingExteraStyle(theme.exteraAppearance?.style ?? .telegram, fill: theme.rootController.tabBar.backgroundColor)
+            }
+            backgroundView.update(size: panelSize, cornerRadius: cornerRadius, isDark: theme.overallDarkAppearance, tintColor: tintColor, isInteractive: true, transition: ComponentTransition(transition))
 
             let lensPanelSize = CGSize(width: tabBarFrame.width, height: glassPanelHeight)
             self.lensParams = (lensPanelSize, cornerRadius)

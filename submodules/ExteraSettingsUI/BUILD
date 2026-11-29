@@ -11,6 +11,7 @@ swift_library(
         "//submodules/AppBundle:AppBundle",
         "//submodules/Display",
         "//submodules/ComponentFlow",
+        "//submodules/ContextUI",
         "//submodules/TelegramCore",
         "//submodules/TelegramUI/Components/ChatListHeaderComponent",
         "//submodules/TelegramUI/Components/ChatListTitleView",

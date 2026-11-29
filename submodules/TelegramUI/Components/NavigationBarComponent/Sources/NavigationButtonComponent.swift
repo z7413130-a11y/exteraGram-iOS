@@ -1,3 +1,4 @@
+import ExteraSettings
 import Foundation
 import UIKit
 import AsyncDisplayKit
@@ -12,6 +13,8 @@ final class NavigationButtonComponent: Component {
     typealias EnvironmentType = NavigationButtonEnvironment
 
     let content: NavigationBarComponent.Button.Content
+    private let iconGeneration = getAppBundleIconGeneration()
+    private let appearance = ExteraGlobalAppearance.current
     let color: UIColor
     let isEnabled: Bool
     let pressed: (UIView) -> Void
@@ -36,7 +39,7 @@ final class NavigationButtonComponent: Component {
     }
 
     static func ==(lhs: NavigationButtonComponent, rhs: NavigationButtonComponent) -> Bool {
-        if lhs.content != rhs.content {
+        if lhs.content != rhs.content || lhs.iconGeneration != rhs.iconGeneration || lhs.appearance != rhs.appearance {
             return false
         }
         if lhs.color != rhs.color {
@@ -61,6 +64,7 @@ final class NavigationButtonComponent: Component {
 
         private(set) var iconView: UIImageView?
         private var iconSource: IconSource?
+        private var iconGeneration: UInt64?
 
         private var hostedNode: ASDisplayNode?
         
@@ -236,10 +240,16 @@ final class NavigationButtonComponent: Component {
                 if title == "___done" {
                     iconSource = .bundle("Navigation/Done")
                 } else {
-                    textString = NSAttributedString(string: title, font: isBold ? Font.bold(17.0) : Font.medium(17.0), textColor: color)
+                    let typography = component.appearance.typography
+                    let font = typography.font(isBold ? Font.bold(17.0) : Font.medium(17.0), weight: isBold ? .bold : .medium)
+                    textString = typography.emojiStyle.applying(to: NSAttributedString(string: title, font: font, textColor: color))
                 }
             case .more:
-                isMore = true
+                if let image = component.appearance.iconPack.replacementImage(forAsset: "Chat/Context Menu/More") {
+                    iconSource = .image(image)
+                } else {
+                    isMore = true
+                }
             case let .icon(imageName):
                 iconSource = .bundle(imageName)
             case let .image(image):
@@ -265,7 +275,7 @@ final class NavigationButtonComponent: Component {
 
                 textView.attributedText = textString
                 let textSize = textView.updateLayout(availableSize)
-                let textInset: CGFloat = 12.0
+                let textInset = component.appearance.horizontalInset(12)
                 size.width = max(44.0, textSize.width + textInset * 2.0)
 
                 textView.frame = CGRect(origin: CGPoint(x: floor((size.width - textSize.width) / 2.0), y: floor((availableSize.height - textSize.height) / 2.0)), size: textSize)
@@ -284,8 +294,9 @@ final class NavigationButtonComponent: Component {
                     self.iconView = iconView
                     self.addSubview(iconView)
                 }
-                if self.iconSource != iconSource || colorUpdated {
+                if self.iconSource != iconSource || colorUpdated || self.iconGeneration != component.iconGeneration {
                     self.iconSource = iconSource
+                    self.iconGeneration = component.iconGeneration
                     switch iconSource {
                     case let .bundle(imageName):
                         iconView.image = generateTintedImage(image: UIImage(bundleImageName: imageName), color: color)

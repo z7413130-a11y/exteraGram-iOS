@@ -1,3 +1,4 @@
+import ExteraSettings
 import Foundation
 import UIKit
 import AsyncDisplayKit
@@ -15,8 +16,6 @@ import TelegramNotices
 import TooltipUI
 import SliderContextItem
 
-private let titleFont = Font.regular(12.0)
-private let subtitleFont = Font.regular(10.0)
 
 private func normalizeValue(_ value: CGFloat) -> CGFloat {
     return round(value * 10.0) / 10.0
@@ -43,6 +42,9 @@ private class MediaHeaderItemNode: ASDisplayNode {
     }
     
     func updateLayout(size: CGSize, leftInset: CGFloat, rightInset: CGFloat, theme: PresentationTheme, strings: PresentationStrings, dateTimeFormat: PresentationDateTimeFormat, nameDisplayOrder: PresentationPersonNameOrder, playbackItem: SharedMediaPlaylistItem?, transition: ContainedViewLayoutTransition) -> (NSAttributedString?, NSAttributedString?, Bool) {
+        let typography = (theme.exteraAppearance ?? ExteraGlobalAppearance.current).typography
+        let titleFont = typography.font(Font.regular(12.0), weight: .semibold)
+        let subtitleFont = typography.font(Font.regular(10.0), weight: .regular)
         var rateButtonHidden = false
         var titleString: NSAttributedString?
         var subtitleString: NSAttributedString?
@@ -99,6 +101,8 @@ private class MediaHeaderItemNode: ASDisplayNode {
                     subtitleString = NSAttributedString(string: subtitleText, font: subtitleFont, textColor: theme.rootController.navigationBar.secondaryTextColor)
             }
         }
+        titleString = titleString.map { typography.emojiStyle.applying(to: $0) }
+        subtitleString = subtitleString.map { typography.emojiStyle.applying(to: $0) }
         let makeTitleLayout = TextNode.asyncLayout(self.titleNode)
         let makeSubtitleLayout = TextNode.asyncLayout(self.subtitleNode)
         
@@ -115,8 +119,10 @@ private class MediaHeaderItemNode: ASDisplayNode {
         
         let minimizedTitleOffset: CGFloat = subtitleString == nil ? 6.0 : 0.0
         
-        let minimizedTitleFrame = CGRect(origin: CGPoint(x: floor((size.width - titleLayout.size.width) / 2.0), y: 5.0 + minimizedTitleOffset), size: titleLayout.size)
-        let minimizedSubtitleFrame = CGRect(origin: CGPoint(x: floor((size.width - subtitleLayout.size.width) / 2.0), y: 21.0), size: subtitleLayout.size)
+        let textTop = typography.size == 100 ? 5.0 : max(0, floor((min(40, size.height) - titleLayout.size.height - subtitleLayout.size.height) / 2))
+        let subtitleTop = typography.size == 100 ? 21.0 : textTop + titleLayout.size.height
+        let minimizedTitleFrame = CGRect(origin: CGPoint(x: floor((size.width - titleLayout.size.width) / 2.0), y: textTop + minimizedTitleOffset), size: titleLayout.size)
+        let minimizedSubtitleFrame = CGRect(origin: CGPoint(x: floor((size.width - subtitleLayout.size.width) / 2.0), y: subtitleTop), size: subtitleLayout.size)
         
         transition.updateFrame(node: self.titleNode, frame: minimizedTitleFrame)
         transition.updateFrame(node: self.subtitleNode, frame: minimizedSubtitleFrame)
@@ -148,6 +154,7 @@ public final class MediaNavigationAccessoryHeaderNode: ASDisplayNode, ASScrollVi
     private var nameDisplayOrder: PresentationPersonNameOrder
     
     private let scrollNode: ASScrollNode
+    private let styledBackground = ASDisplayNode(viewBlock: { ExteraMaterialView(frame: .zero) })
     private var initialContentOffset: CGFloat?
     
     private let leftMaskNode: ASImageNode
@@ -160,6 +167,8 @@ public final class MediaNavigationAccessoryHeaderNode: ASDisplayNode, ASScrollVi
     private let closeButton: HighlightableButtonNode
     private let actionButton: HighlightTrackingButtonNode
     private let playPauseIconNode: PlayPauseIconNode
+    private let playPausePackIcon = ASImageNode()
+    private var playbackPaused = true
     private let rateButton: AudioRateButton
     private let accessibilityAreaNode: AccessibilityAreaNode
     
@@ -275,6 +284,7 @@ public final class MediaNavigationAccessoryHeaderNode: ASDisplayNode, ASScrollVi
         
         self.clipsToBounds = true
         
+        self.addSubnode(self.styledBackground)
         self.addSubnode(self.scrollNode)
         self.scrollNode.addSubnode(self.currentItemNode)
         self.scrollNode.addSubnode(self.previousItemNode)
@@ -283,6 +293,8 @@ public final class MediaNavigationAccessoryHeaderNode: ASDisplayNode, ASScrollVi
         self.addSubnode(self.accessibilityAreaNode)
         
         self.actionButton.addSubnode(self.playPauseIconNode)
+        self.playPausePackIcon.contentMode = .scaleAspectFit
+        self.actionButton.addSubnode(self.playPausePackIcon)
         
         self.closeButton.addTarget(self, action: #selector(self.closeButtonPressed), forControlEvents: .touchUpInside)
         self.actionButton.addTarget(self, action: #selector(self.actionButtonPressed), forControlEvents: .touchUpInside)
@@ -336,7 +348,8 @@ public final class MediaNavigationAccessoryHeaderNode: ASDisplayNode, ASScrollVi
                 } else {
                     paused = true
                 }
-                strongSelf.playPauseIconNode.enqueueState(paused ? .play : .pause, animated: true)
+                strongSelf.playbackPaused = paused
+                strongSelf.updatePlaybackIcon(animated: true)
                 strongSelf.actionButton.accessibilityLabel = paused ? strongSelf.strings.VoiceOver_Media_PlaybackPlay : strongSelf.strings.VoiceOver_Media_PlaybackPause
             }
         }
@@ -358,6 +371,17 @@ public final class MediaNavigationAccessoryHeaderNode: ASDisplayNode, ASScrollVi
         self.view.addGestureRecognizer(tapRecognizer)
     }
     
+    private func updatePlaybackIcon(animated: Bool) {
+        let appearance = self.theme.exteraAppearance ?? ExteraGlobalAppearance.current
+        let originalColor = self.theme.chat.inputPanel.panelControlColor
+        let image = appearance.iconPack.replacementImage(forAsset: self.playbackPaused ? "GlobalMusicPlayer/Play" : "GlobalMusicPlayer/Pause")
+        self.playPausePackIcon.image = image?.withTintColor(originalColor, renderingMode: .alwaysOriginal)
+        self.playPauseIconNode.isHidden = image != nil
+        self.playPauseIconNode.customColor = originalColor
+        self.playPauseIconNode.enqueueState(self.playbackPaused ? .play : .pause,
+            animated: animated && image == nil && ExteraMotion().forTarget(.menus).allowsMotion)
+    }
+
     public func updatePresentationData(_ presentationData: PresentationData) {
         self.theme = presentationData.theme
         self.strings = presentationData.strings
@@ -380,7 +404,7 @@ public final class MediaNavigationAccessoryHeaderNode: ASDisplayNode, ASScrollVi
             context.addLine(to: CGPoint(x: 1.0, y: size.height - 1.0))
             context.strokePath()
         }), for: [])
-        self.playPauseIconNode.customColor = self.theme.chat.inputPanel.panelControlColor
+        self.updatePlaybackIcon(animated: false)
         self.scrubbingNode.updateContent(.standard(lineHeight: 2.0, lineCap: .square, scrubberHandle: .none, backgroundColor: .clear, foregroundColor: self.theme.chat.inputPanel.panelControlColor, bufferingColor: self.theme.chat.inputPanel.panelControlColor.withAlphaComponent(0.5), chapters: []))
         
         if let playbackBaseRate = self.playbackBaseRate {
@@ -433,8 +457,17 @@ public final class MediaNavigationAccessoryHeaderNode: ASDisplayNode, ASScrollVi
         
         let minHeight = 40.0
         
-        let inset: CGFloat = 45.0 + leftInset
-        let constrainedSize = CGSize(width: size.width - inset * 2.0, height: size.height)
+        let appearance = self.theme.exteraAppearance ?? ExteraGlobalAppearance.current
+        self.styledBackground.isHidden = appearance.style == .telegram
+        if appearance.style != .telegram, let surface = self.styledBackground.view as? ExteraMaterialView {
+            surface.update(style: appearance.style, fill: self.theme.rootController.navigationBar.opaqueBackgroundColor,
+                tint: self.theme.rootController.navigationBar.buttonColor, dark: self.theme.overallDarkAppearance,
+                radius: appearance.controlRadius(14, height: minHeight))
+            transition.updateFrame(node: self.styledBackground, frame: CGRect(x: leftInset, y: 0,
+                width: max(0, size.width - leftInset - rightInset), height: minHeight))
+        }
+        let inset = appearance.horizontalInset(45) + leftInset
+        let constrainedSize = CGSize(width: max(1, size.width - inset * 2.0), height: size.height)
         let (titleString, subtitleString, rateButtonHidden) = self.currentItemNode.updateLayout(size: constrainedSize, leftInset: leftInset, rightInset: rightInset, theme: self.theme, strings: self.strings, dateTimeFormat: self.dateTimeFormat, nameDisplayOrder: self.nameDisplayOrder, playbackItem: self.playbackItems?.0, transition: transition)
         self.accessibilityAreaNode.accessibilityLabel = "\(titleString?.string ?? ""). \(subtitleString?.string ?? "")"
         self.rateButton.isHidden = rateButtonHidden
@@ -476,6 +509,7 @@ public final class MediaNavigationAccessoryHeaderNode: ASDisplayNode, ASScrollVi
         transition.updateFrame(node: self.rateButton, frame: CGRect(origin: CGPoint(x: bounds.size.width - 27.0 - closeButtonSize.width - rateButtonSize.width - rightInset, y: -2.0), size: rateButtonSize))
         
         transition.updateFrame(node: self.playPauseIconNode, frame: CGRect(origin: CGPoint(x: 6.0, y: 6.0 + UIScreenPixel), size: CGSize(width: 28.0, height: 28.0)))
+        transition.updateFrame(node: self.playPausePackIcon, frame: CGRect(x: 10, y: 10, width: 20, height: 20))
         transition.updateFrame(node: self.actionButton, frame: CGRect(origin: CGPoint(x: leftInset, y: 0.0), size: CGSize(width: 40.0, height: 40.0)))
         transition.updateFrame(node: self.scrubbingNode, frame: CGRect(origin: CGPoint(x: 0.0, y: 40.0 - 2.0), size: CGSize(width: size.width, height: 2.0)))
         

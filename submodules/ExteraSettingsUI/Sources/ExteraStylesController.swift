@@ -65,7 +65,18 @@ func exteraGeometryController(context: AccountContext) -> ViewController {
             controller?.push(exteraChoiceController(context: context, title: row.title(strings), selectedIndex: {
                 values.firstIndex(of: store.value(for: ExteraPreferences.sectionRadius))
             }, titles: values.map { String(Int($0)) }, preview: preview, select: { store.set(values[$0], for: ExteraPreferences.sectionRadius) }))
-        case .buttons: choose([0, 6, 10, 14, 18, 22], \.buttonRadius, title: String.init)
+        case .buttons:
+            let radii = [0, 6, 10, 14, 18, 22]
+            let options = [strings.text("Follow app style", "Как в стиле приложения")] + radii.map(String.init)
+            controller?.push(exteraChoiceController(context: context, title: row.title(strings), selectedIndex: {
+                let geometry = store.value(for: ExteraPreferences.geometry).normalized
+                return geometry.usesCustomButtonRadius ? radii.firstIndex(of: geometry.buttonRadius).map { $0 + 1 } : 0
+            }, titles: options, preview: preview, select: { index in
+                var geometry = store.value(for: ExteraPreferences.geometry)
+                geometry.hasExplicitButtonRadius = index > 0
+                geometry.buttonRadius = index == 0 ? ExteraGeometry().buttonRadius : radii[index - 1]
+                store.set(geometry, for: ExteraPreferences.geometry)
+            }))
         case .spacing: choose([4, 8, 10, 12, 16, 20, 24], \.spacing, title: String.init)
         case .insets: choose([8, 12, 16, 20, 24], \.insets, title: String.init)
         case .dividers: choose(ExteraSectionDivider.allCases, \.dividers, title: { $0.title(strings) })
@@ -82,7 +93,7 @@ func exteraGeometryController(context: AccountContext) -> ViewController {
         let data = ItemListPresentationData(presentation)
         let config = ExteraNavigationAppearance(store: store, previewingBoth: true)
         let options: [SettingsRow.Kind] = [
-            .disclosure(String(Int(config.sectionRadius))), .disclosure(String(config.geometry.buttonRadius)),
+            .disclosure(String(Int(config.sectionRadius))), .disclosure(config.geometry.usesCustomButtonRadius ? String(config.geometry.buttonRadius) : strings.text("Follow app style", "Как в стиле приложения")),
             .disclosure(String(config.geometry.spacing)), .disclosure(String(config.geometry.insets)),
             .toggle(config.geometry.sectionHeaders), .disclosure(config.geometry.dividers.title(strings))
         ]

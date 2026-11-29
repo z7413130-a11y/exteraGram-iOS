@@ -1,3 +1,4 @@
+import ExteraSettings
 import Foundation
 import UIKit
 import Display
@@ -265,7 +266,9 @@ final class NavigationBarContentView: UIView {
         if case let .text(text) = content.title {
             titleString = text
         }
-        let titleText = NSAttributedString(string: titleString, font: Font.semibold(17.0), textColor: theme.primaryTextColor)
+        let typography = ExteraGlobalAppearance.current.typography
+        let titleText = typography.emojiStyle.applying(to: NSAttributedString(string: titleString,
+            font: typography.font(Font.semibold(17.0), weight: .semibold), textColor: theme.primaryTextColor))
         let titleTextUpdated = self.titleTextView.attributedText != titleText
         self.titleTextView.attributedText = titleText
         self.titleTextView.isAccessibilityElement = !titleString.isEmpty
