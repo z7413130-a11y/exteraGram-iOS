@@ -64,17 +64,17 @@ public struct ExteraGlobalAppearance: Equatable {
 
     /// Leaves the component's native dimension intact until the corresponding option is customized.
     public func controlRadius(_ original: CGFloat, height: CGFloat) -> CGFloat {
-        let radius: CGFloat
-        if self.geometry.usesCustomButtonRadius {
-            radius = CGFloat(self.geometry.buttonRadius)
-        } else {
-            switch self.style {
-            case .telegram: radius = original
-            case .classic: radius = min(original, 10)
-            case .liquidGlass: radius = max(original, 18)
-            }
+        return self.geometry.controlRadius(original, height: height, style: self.style)
+    }
+
+    public func sectionCornerRadius(_ nativeRadius: CGFloat, maximum: CGFloat = 32) -> CGFloat {
+        let inherited: CGFloat
+        switch self.style {
+        case .telegram: inherited = nativeRadius
+        case .classic: inherited = min(nativeRadius, 8)
+        case .liquidGlass: inherited = max(nativeRadius, 22)
         }
-        return min(max(0, height / 2), radius)
+        return min(maximum, self.sectionRadius ?? inherited)
     }
 
     public func horizontalInset(_ original: CGFloat) -> CGFloat {

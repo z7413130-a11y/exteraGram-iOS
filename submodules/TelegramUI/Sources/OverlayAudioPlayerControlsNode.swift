@@ -905,7 +905,7 @@ final class OverlayAudioPlayerControlsNode: ASDisplayNode {
         if isStyled, let material = self.styledBackgroundNode.view as? ExteraMaterialView {
             let theme = self.presentationData.theme
             material.update(style: appearance.style, fill: theme.list.modalPlainBackgroundColor, tint: theme.list.itemAccentColor,
-                dark: theme.overallDarkAppearance, radius: appearance.sectionRadius ?? (appearance.style == .classic ? 12 : 22))
+                dark: theme.overallDarkAppearance, radius: appearance.sectionCornerRadius(22))
             transition.updateFrame(node: self.styledBackgroundNode, frame: CGRect(x: 0, y: 0, width: width, height: finalPanelHeight))
         }
 

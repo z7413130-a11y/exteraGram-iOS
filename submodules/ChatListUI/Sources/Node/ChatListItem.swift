@@ -5739,7 +5739,8 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                         if !item.interaction.isSearchMode {
                             highlightedBackgroundFrame = highlightedBackgroundFrame.insetBy(dx: 8.0, dy: 0.0)
                         }
-                        strongSelf.revealOptionsHighlightedBackgroundRestingCornerRadius = 24.0
+                        let appearance = item.presentationData.theme.exteraAppearance ?? ExteraGlobalAppearance.current
+                        strongSelf.revealOptionsHighlightedBackgroundRestingCornerRadius = appearance.controlRadius(24, height: highlightedBackgroundFrame.height)
                     } else {
                         strongSelf.revealOptionsHighlightedBackgroundRestingCornerRadius = 0.0
                     }

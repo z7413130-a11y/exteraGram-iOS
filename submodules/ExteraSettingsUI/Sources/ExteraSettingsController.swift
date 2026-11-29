@@ -55,6 +55,7 @@ struct SettingsRow: ItemListNodeEntry {
         case language(Bool)
         case action
         case note
+        case sectionHeader
     }
 
     let stableId: Int
@@ -80,14 +81,17 @@ struct SettingsRow: ItemListNodeEntry {
         case let .appIcon(imageName, selected):
             return ItemListCheckboxItem(
                 presentationData: presentationData, systemStyle: style,
-                icon: generateScaledImage(image: UIImage(bundleImageName: imageName), size: CGSize(width: 30, height: 30), opaque: false),
+                icon: roundedExteraAppIcon(UIImage(bundleImageName: imageName)),
                 title: self.title, style: .right, checked: selected, zeroSeparatorInsets: false,
                 maximumNumberOfLines: 0, sectionId: self.section, action: { action(self.stableId, nil) }
             )
         case let .link(page):
+            let typography = (presentationData.theme.exteraAppearance ?? ExteraGlobalAppearance.current).typography
+            let font = typography.font(Font.regular(presentationData.fontSize.itemListBaseFontSize), weight: .regular)
             return ItemListDisclosureItem(
                 presentationData: presentationData, systemStyle: style, icon: page.icon,
-                title: self.title, label: "", sectionId: self.section, style: .blocks,
+                title: self.title, attributedTitle: NSAttributedString(string: self.title, font: font, textColor: presentationData.theme.list.itemPrimaryTextColor),
+                label: "", sectionId: self.section, style: .blocks,
                 action: { action(self.stableId, nil) }
             )
         case let .brand(version):
@@ -131,6 +135,8 @@ struct SettingsRow: ItemListNodeEntry {
                 kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks,
                 action: { action(self.stableId, nil) }
             )
+        case .sectionHeader:
+            return ItemListSectionHeaderItem(presentationData: presentationData, text: self.title, multiline: true, sectionId: self.section)
         case .note:
             return ItemListTextItem(presentationData: presentationData, text: .plain(self.title), sectionId: self.section)
         }
@@ -410,7 +416,10 @@ private func exteraCategoryController(context: AccountContext, category: ExteraS
                     }
                 }
             } else {
-                rows = ExteraAppearancePage.allCases.map { page in
+                let header: [SettingsRow] = store.value(for: ExteraPreferences.geometry).sectionHeaders
+                    ? [SettingsRow(stableId: -1, section: 0, title: strings.text("Appearance sections", "Разделы оформления"), kind: .sectionHeader)]
+                    : []
+                rows = header + ExteraAppearancePage.allCases.filter { $0 != .appIcons && $0 != .chatThemes }.map { page in
                     SettingsRow(stableId: 1000 + page.rawValue, section: 0, title: page.title(strings), kind: .link(page))
                 }
             }

@@ -41,10 +41,13 @@ func exteraMenuController(context: AccountContext) -> ViewController {
         }
         func choose<T: Equatable>(_ options: [T], _ key: WritableKeyPath<ExteraMenuAppearance, T>, format: (T) -> String) {
             controller?.push(exteraChoiceController(context: context, title: row.title(strings), selectedIndex: {
-                options.firstIndex(of: store.value(for: ExteraPreferences.menuAppearance).normalized[keyPath: key])
+                let config = store.value(for: ExteraPreferences.menuAppearance).normalized
+                let current = row == .radius ? config.resolved(for: store.value(for: ExteraPreferences.interfaceStyle)) : config
+                return options.firstIndex(of: current[keyPath: key])
             }, titles: options.map(format), preview: preview, select: { index in
                 var config = store.value(for: ExteraPreferences.menuAppearance).normalized
                 config[keyPath: key] = options[index]
+                if row == .radius { config.hasExplicitRadius = true }
                 store.set(config, for: ExteraPreferences.menuAppearance)
             }))
         }
@@ -65,7 +68,7 @@ func exteraMenuController(context: AccountContext) -> ViewController {
         let config = store.value(for: ExteraPreferences.menuAppearance).normalized
         let effective = config.resolved(for: store.value(for: ExteraPreferences.interfaceStyle))
         let outline = ExteraMenuOutline(rawValue: store.value(for: ExteraPreferences.glassOutlineStyle)) ?? .standard
-        let values = [config.material.title(strings), "\(config.opacity)%", "\(config.blur)%", String(config.radius),
+        let values = [config.material.title(strings), "\(config.opacity)%", "\(config.blur)%", String(effective.radius),
             "\(config.saturation)%", "\(config.gleam)%", outline.title(strings)]
         let applicable = MenuRow.allCases.filter { row in
             if effective.material == .telegram { return row == .material }

@@ -16,11 +16,12 @@ func exteraStylesController(context: AccountContext) -> ViewController {
         let data = ItemListPresentationData(presentation)
         let config = ExteraNavigationAppearance(store: store, previewingBoth: true)
         let selected = store.value(for: ExteraPreferences.interfaceStyle)
-        let rows = [SettingsRow(stableId: -1, section: 0, title: "", kind: .preview(.interface(config)))] +
+        let rows = [SettingsRow(stableId: -1, section: 0, title: "", kind: .preview(.interface(config)), previewAccount: ExteraPreviewAccount(context: context))] +
             ExteraSurfaceStyle.allCases.map { style in
                 SettingsRow(stableId: style.rawValue, section: 1, title: style.title(strings), kind: .language(style == selected))
             } +
-            [SettingsRow(stableId: 6, section: 2, title: strings.text("Applies to supported settings rows, context menus and navigation. The bar, drawer and menus can use their own style. Glass uses iOS blur and highlights.", "Стиль применяется к поддерживаемым строкам настроек, контекстным меню и навигации. Панели и меню могут использовать свой стиль. Стекло использует размытие и блики iOS."), kind: .note)]
+            [SettingsRow(stableId: 5, section: 2, title: "", kind: .preview(.geometry(ExteraGlobalAppearance(store: store)))),
+             SettingsRow(stableId: 6, section: 2, title: strings.text("Applies to supported settings rows, context menus and navigation. The bar, drawer and menus can use their own style. Glass uses iOS blur and highlights.", "Стиль применяется к поддерживаемым строкам настроек, контекстным меню и навигации. Панели и меню могут использовать свой стиль. Стекло использует размытие и блики iOS."), kind: .note)]
         return (ItemListControllerState(presentationData: data, title: .text(strings.text("Interface styles", "Стили интерфейса")),
             leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentation.strings.Common_Back)),
             (ItemListNodeState(presentationData: data, entries: rows, style: .blocks, animateChanges: false), action))
@@ -49,7 +50,7 @@ func exteraGeometryController(context: AccountContext) -> ViewController {
     let action: (Int, Bool?) -> Void = { id, flag in
         guard let row = GeometryRow(rawValue: id) else { return }
         let strings = ExteraStrings(languageCode: context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode)
-        let preview: () -> ExteraLivePreview = { .interface(ExteraNavigationAppearance(store: store, previewingBoth: true)) }
+        let preview: () -> ExteraLivePreview = { .geometry(ExteraGlobalAppearance(store: store)) }
         func choose<T: Equatable>(_ options: [T], _ key: WritableKeyPath<ExteraGeometry, T>, title: (T) -> String) {
             controller?.push(exteraChoiceController(context: context, title: row.title(strings), selectedIndex: {
                 options.firstIndex(of: store.value(for: ExteraPreferences.geometry).normalized[keyPath: key])
@@ -63,8 +64,12 @@ func exteraGeometryController(context: AccountContext) -> ViewController {
         case .corner:
             let values: [Double] = [0, 8, 12, 16, 20, 24, 28, 32]
             controller?.push(exteraChoiceController(context: context, title: row.title(strings), selectedIndex: {
-                values.firstIndex(of: store.value(for: ExteraPreferences.sectionRadius))
-            }, titles: values.map { String(Int($0)) }, preview: preview, select: { store.set(values[$0], for: ExteraPreferences.sectionRadius) }))
+                guard let radius = ExteraGlobalAppearance(store: store).sectionRadius else { return 0 }
+                return values.firstIndex(of: Double(radius)).map { $0 + 1 }
+            }, titles: [strings.text("Follow app style", "Как в стиле приложения")] + values.map { String(Int($0)) }, preview: preview, select: { index in
+                if index == 0 { store.clear(ExteraPreferences.sectionRadius) }
+                else { store.set(values[index - 1], for: ExteraPreferences.sectionRadius) }
+            }))
         case .buttons:
             let radii = [0, 6, 10, 14, 18, 22]
             let options = [strings.text("Follow app style", "Как в стиле приложения")] + radii.map(String.init)
@@ -93,15 +98,15 @@ func exteraGeometryController(context: AccountContext) -> ViewController {
         let data = ItemListPresentationData(presentation)
         let config = ExteraNavigationAppearance(store: store, previewingBoth: true)
         let options: [SettingsRow.Kind] = [
-            .disclosure(String(Int(config.sectionRadius))), .disclosure(config.geometry.usesCustomButtonRadius ? String(config.geometry.buttonRadius) : strings.text("Follow app style", "Как в стиле приложения")),
+            .disclosure(ExteraGlobalAppearance(store: store).sectionRadius.map { String(Int($0)) } ?? strings.text("Follow app style", "Как в стиле приложения")), .disclosure(config.geometry.usesCustomButtonRadius ? String(config.geometry.buttonRadius) : strings.text("Follow app style", "Как в стиле приложения")),
             .disclosure(String(config.geometry.spacing)), .disclosure(String(config.geometry.insets)),
             .toggle(config.geometry.sectionHeaders), .disclosure(config.geometry.dividers.title(strings))
         ]
-        let rows = [SettingsRow(stableId: -1, section: 0, title: "", kind: .preview(.interface(config)))] +
+        let rows = [SettingsRow(stableId: -1, section: 0, title: "", kind: .preview(.geometry(ExteraGlobalAppearance(store: store))))] +
             GeometryRow.allCases.map { row in
                 SettingsRow(stableId: row.rawValue, section: 1, title: row.title(strings), kind: options[row.rawValue])
             } +
-            [SettingsRow(stableId: 9, section: 2, title: strings.text("Open the preview side menu to test the layout. Bottom bar and menu radius have separate settings.", "Открой боковое меню в предпросмотре и проверь раскладку. Скругление нижней панели и контекстных меню настраивается отдельно."), kind: .note)]
+            [SettingsRow(stableId: 9, section: 2, title: strings.text("The bottom bar and context menus have their own radius settings.", "Скругление нижней панели и контекстных меню настраивается отдельно."), kind: .note)]
         return (ItemListControllerState(presentationData: data, title: .text(strings.text("Interface geometry", "Геометрия интерфейса")),
             leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentation.strings.Common_Back)),
             (ItemListNodeState(presentationData: data, entries: rows, style: .blocks, animateChanges: false), action))

@@ -57,6 +57,11 @@ public final class ExteraSettingsStore {
         self.changePipe.putNext(())
     }
 
+    public func clear<Value>(_ preference: ExteraPreference<Value>) {
+        self.defaults.removeObject(forKey: self.storageKey(preference.definition))
+        self.changePipe.putNext(())
+    }
+
     public func reset() {
         for definition in ExteraPreferences.androidDefinitions + ExteraPreferences.iOSDefinitions {
             self.defaults.removeObject(forKey: self.storageKey(definition))

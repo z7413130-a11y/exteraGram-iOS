@@ -1,3 +1,4 @@
+import ExteraSettings
 import Foundation
 import UIKit
 import Display
@@ -798,6 +799,12 @@ public final class NavigationBarComponent: Component {
             }
             let leftButtonCount = visibleContentViews.reduce(0, { $0 + $1.leftButtonCount })
 
+            let appearance = ExteraGlobalAppearance.current
+            func radius(for size: CGSize) -> CGFloat {
+                let native = size.height * 0.5
+                return appearance.style == .telegram && !appearance.geometry.usesCustomButtonRadius
+                    ? native : max(0.5, appearance.controlRadius(native, height: native * 2))
+            }
             let leftCapsuleTintColor = navigationBarGlassTintColor(self.effectiveContentView?.leftCapsuleTint ?? .generic, theme: component.theme)
 
             if leftButtonsEffectiveWidth != 0.0 {
@@ -814,7 +821,7 @@ public final class NavigationBarComponent: Component {
                     self.addSubview(leftButtonsBackgroundContainer)
                     leftButtonsBackgroundContainer.contentView.addSubview(self.leftButtonsContainer)
                     if inPlaceLeft {
-                        leftButtonsBackgroundContainer.update(size: CGSize(width: max(44.0, leftButtonsEffectiveWidth), height: 44.0), cornerRadius: 22.0, isDark: component.theme.overallDarkAppearance, tintColor: leftCapsuleTintColor, isInteractive: true, isVisible: false, transition: .immediate)
+                        leftButtonsBackgroundContainer.update(size: CGSize(width: max(44.0, leftButtonsEffectiveWidth), height: 44.0), cornerRadius: radius(for: CGSize(width: 44, height: 44)), isDark: component.theme.overallDarkAppearance, tintColor: leftCapsuleTintColor, isInteractive: true, isVisible: false, transition: .immediate)
                     }
                 }
                 let leftButtonsContainerFrame = CGRect(origin: CGPoint(x: component.leftInset, y: 0.0), size: CGSize(width: max(44.0, leftButtonsEffectiveWidth), height: 44.0))
@@ -824,7 +831,7 @@ public final class NavigationBarComponent: Component {
                     self.retargetInPlace(inPlace, frame: leftButtonsContainerFrame, tintColor: leftCapsuleTintColor, isDark: component.theme.overallDarkAppearance, transition: transition)
                 } else {
                     leftButtonsBackgroundContainerTransition.setFrame(view: leftButtonsBackgroundContainer, frame: leftButtonsContainerFrame)
-                    leftButtonsBackgroundContainer.update(size: leftButtonsContainerFrame.size, cornerRadius: leftButtonsContainerFrame.height * 0.5, isDark: component.theme.overallDarkAppearance, tintColor: leftCapsuleTintColor, isInteractive: true, transition: leftButtonsBackgroundContainerTransition)
+                    leftButtonsBackgroundContainer.update(size: leftButtonsContainerFrame.size, cornerRadius: radius(for: leftButtonsContainerFrame.size), isDark: component.theme.overallDarkAppearance, tintColor: leftCapsuleTintColor, isInteractive: true, transition: leftButtonsBackgroundContainerTransition)
                     leftButtonsBackgroundContainerTransition.setFrame(view: self.leftButtonsContainer, frame: CGRect(origin: CGPoint(), size: leftButtonsContainerFrame.size))
                 }
                 // A menu from any of its buttons morphs the whole capsule, as UIKit's does with a section of several items.
@@ -915,7 +922,7 @@ public final class NavigationBarComponent: Component {
                 // so Chats' keeps its accent glass while it narrows).
                 let tint = secondaryWeight > primaryWeight ? secondaryTint : primaryTint
                 pill.appliedTint = tint
-                let pillCornerRadius = (secondaryWeight > primaryWeight ? secondaryCornerRadius : primaryCornerRadius) ?? frame.height * 0.5
+                let pillCornerRadius = (secondaryWeight > primaryWeight ? secondaryCornerRadius : primaryCornerRadius) ?? radius(for: frame.size)
                 let tintColor = navigationBarGlassTintColor(tint, theme: component.theme)
 
                 guard metrics.width != 0.0 else {
@@ -1083,10 +1090,10 @@ public final class NavigationBarComponent: Component {
                     backBackgroundContainer.contentView.addSubview(self.columnBackContainer)
                     backBackgroundContainer.alpha = 0.0
                     // Alpha does not hide native glass: a new circle materializes through `isVisible`, as the row's pills do.
-                    backBackgroundContainer.update(size: backFrame.size, cornerRadius: backFrame.height * 0.5, isDark: isDark, tintColor: genericTintColor, isInteractive: true, isVisible: false, transition: .immediate)
+                    backBackgroundContainer.update(size: backFrame.size, cornerRadius: radius(for: backFrame.size), isDark: isDark, tintColor: genericTintColor, isInteractive: true, isVisible: false, transition: .immediate)
                 }
                 backTransition.setFrame(view: backBackgroundContainer, frame: backFrame)
-                backBackgroundContainer.update(size: backFrame.size, cornerRadius: backFrame.height * 0.5, isDark: isDark, tintColor: genericTintColor, isInteractive: true, transition: transition)
+                backBackgroundContainer.update(size: backFrame.size, cornerRadius: radius(for: backFrame.size), isDark: isDark, tintColor: genericTintColor, isInteractive: true, transition: transition)
                 backTransition.setFrame(view: self.columnBackContainer, frame: backFrame)
                 for (contentView, _) in contents {
                     backTransition.setFrame(view: contentView.columnBackContainer, frame: backFrame)
@@ -1094,7 +1101,7 @@ public final class NavigationBarComponent: Component {
                 transition.setAlpha(view: backBackgroundContainer, alpha: backAlpha)
             } else if let backBackgroundContainer = self.columnBackBackgroundContainer {
                 self.columnBackBackgroundContainer = nil
-                backBackgroundContainer.update(size: backBackgroundContainer.bounds.size, cornerRadius: backBackgroundContainer.bounds.height * 0.5, isDark: isDark, tintColor: genericTintColor, isInteractive: true, isVisible: false, transition: transition)
+                backBackgroundContainer.update(size: backBackgroundContainer.bounds.size, cornerRadius: radius(for: backBackgroundContainer.bounds.size), isDark: isDark, tintColor: genericTintColor, isInteractive: true, isVisible: false, transition: transition)
                 transition.setAlpha(view: backBackgroundContainer, alpha: 0.0, completion: { [weak backBackgroundContainer] _ in
                     backBackgroundContainer?.removeFromSuperview()
                 })
@@ -1137,13 +1144,13 @@ public final class NavigationBarComponent: Component {
                     self.sideColumnView.addSubview(capsuleBackgroundContainer)
                     capsuleBackgroundContainer.contentView.addSubview(self.columnButtonsContainer)
                     capsuleBackgroundContainer.alpha = 0.0
-                    capsuleBackgroundContainer.update(size: capsuleFrame.size, cornerRadius: capsuleFrame.width * 0.5, isDark: isDark, tintColor: genericTintColor, isInteractive: true, isVisible: false, transition: .immediate)
+                    capsuleBackgroundContainer.update(size: capsuleFrame.size, cornerRadius: appearance.style == .classic ? radius(for: capsuleFrame.size) : capsuleFrame.width * 0.5, isDark: isDark, tintColor: genericTintColor, isInteractive: true, isVisible: false, transition: .immediate)
                 }
                 capsuleTransition.setFrame(view: capsuleBackgroundContainer, frame: capsuleFrame)
                 // A last button with glass of its own (a forum's square avatar): the capsule's bottom follows its corners,
                 // the capsule being wider than the 44 pt button by as much on each side.
                 let bottomCornerRadius = self.effectiveContentView?.columnLastButtonGlassCornerRadius.flatMap { $0 + max(0.0, capsuleFrame.width - 44.0) * 0.5 }
-                capsuleBackgroundContainer.update(size: capsuleFrame.size, cornerRadius: capsuleFrame.width * 0.5, bottomCornerRadius: bottomCornerRadius, isDark: isDark, tintColor: genericTintColor, isInteractive: true, isVisible: !component.hidesSideColumnButtons, transition: transition)
+                capsuleBackgroundContainer.update(size: capsuleFrame.size, cornerRadius: appearance.style == .classic ? radius(for: capsuleFrame.size) : capsuleFrame.width * 0.5, bottomCornerRadius: appearance.style == .classic ? radius(for: capsuleFrame.size) : bottomCornerRadius, isDark: isDark, tintColor: genericTintColor, isInteractive: true, isVisible: !component.hidesSideColumnButtons, transition: transition)
                 capsuleBackgroundContainer.morphsIntoContextMenu = self.effectiveContentView?.columnLayout?.cellFrames.count == 1
                 capsuleTransition.setFrame(view: self.columnButtonsContainer, frame: CGRect(origin: CGPoint(), size: capsuleFrame.size))
                 for (contentView, _) in contents {
@@ -1185,10 +1192,10 @@ public final class NavigationBarComponent: Component {
                     self.sideColumnView.addSubview(trailingBackgroundContainer)
                     trailingBackgroundContainer.contentView.addSubview(self.columnTrailingContainer)
                     trailingBackgroundContainer.alpha = 0.0
-                    trailingBackgroundContainer.update(size: trailingFrame.size, cornerRadius: trailingFrame.height * 0.5, isDark: isDark, tintColor: navigationBarGlassTintColor(trailingTint, theme: component.theme), isInteractive: true, isVisible: false, transition: .immediate)
+                    trailingBackgroundContainer.update(size: trailingFrame.size, cornerRadius: radius(for: trailingFrame.size), isDark: isDark, tintColor: navigationBarGlassTintColor(trailingTint, theme: component.theme), isInteractive: true, isVisible: false, transition: .immediate)
                 }
                 trailingTransition.setFrame(view: trailingBackgroundContainer, frame: trailingFrame)
-                trailingBackgroundContainer.update(size: trailingFrame.size, cornerRadius: trailingFrame.height * 0.5, isDark: isDark, tintColor: navigationBarGlassTintColor(trailingTint, theme: component.theme), isInteractive: true, isVisible: !component.hidesSideColumnButtons, transition: transition)
+                trailingBackgroundContainer.update(size: trailingFrame.size, cornerRadius: radius(for: trailingFrame.size), isDark: isDark, tintColor: navigationBarGlassTintColor(trailingTint, theme: component.theme), isInteractive: true, isVisible: !component.hidesSideColumnButtons, transition: transition)
                 trailingBackgroundContainer.morphsIntoContextMenu = true
                 trailingTransition.setFrame(view: self.columnTrailingContainer, frame: CGRect(origin: CGPoint(), size: trailingFrame.size))
                 for (contentView, _) in contents {
@@ -1198,7 +1205,7 @@ public final class NavigationBarComponent: Component {
                 trailingBackgroundContainer.isUserInteractionEnabled = !component.hidesSideColumnButtons
             } else if let trailingBackgroundContainer = self.columnTrailingBackgroundContainer {
                 self.columnTrailingBackgroundContainer = nil
-                trailingBackgroundContainer.update(size: trailingBackgroundContainer.bounds.size, cornerRadius: trailingBackgroundContainer.bounds.height * 0.5, isDark: isDark, tintColor: trailingBackgroundContainer.glassTintColor ?? genericTintColor, isInteractive: true, isVisible: false, transition: transition)
+                trailingBackgroundContainer.update(size: trailingBackgroundContainer.bounds.size, cornerRadius: radius(for: trailingBackgroundContainer.bounds.size), isDark: isDark, tintColor: trailingBackgroundContainer.glassTintColor ?? genericTintColor, isInteractive: true, isVisible: false, transition: transition)
                 transition.setAlpha(view: trailingBackgroundContainer, alpha: 0.0, completion: { [weak trailingBackgroundContainer] _ in
                     trailingBackgroundContainer?.removeFromSuperview()
                 })

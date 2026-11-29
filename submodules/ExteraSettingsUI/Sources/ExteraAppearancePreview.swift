@@ -1,5 +1,4 @@
 import AccountContext
-import AppBundle
 import Display
 import ExteraSettings
 import ItemListUI
@@ -18,18 +17,20 @@ enum ExteraLivePreview: Equatable {
     case motion(ExteraMotion)
     case messages(scale: CGFloat, shape: ExteraStickerShape, time: ExteraStickerTime, tails: Bool, editedIcon: Bool, reactions: Bool)
     case pills(ExteraPillConfiguration)
-    case appIcon(imageName: String, title: String, credit: String)
+    case geometry(ExteraGlobalAppearance)
 
     var height: CGFloat {
         switch self {
-        case .pills(let config): return CGFloat(config.capsuleHeight) + 28
+        case .pills(let config): return CGFloat(config.capsuleHeight) + 134
         case .header, .folders: return 98
-        case .appIcon: return 160
+        case .geometry: return 268
         case .interface: return 278
         case .menu: return 330
         case .motion: return 240
         case .chatList: return 306
-        case .messages, .chatTheme, .typography: return 302
+        case .messages: return 478
+        case .typography: return 348
+        case .chatTheme: return 302
         case .avatars: return 148
         }
     }
@@ -83,32 +84,20 @@ private final class ExteraAppearancePreviewNode: ListViewItemNode {
         if self.host.superview == nil { self.view.addSubview(self.host) }
         self.host.frame = CGRect(x: params.leftInset + 16, y: 8,
             width: max(1, params.width - params.leftInset - params.rightInset - 32), height: item.approximateHeight - 16)
-        self.host.layer.cornerRadius = 18
+        let appearance = item.presentationData.theme.exteraAppearance ?? ExteraGlobalAppearance.current
+        self.host.layer.cornerRadius = appearance.sectionCornerRadius(18)
         self.host.layer.cornerCurve = .continuous
         self.host.clipsToBounds = true
         let list = item.presentationData.theme.list
         self.host.backgroundColor = list.itemBlocksBackgroundColor
         let strings = ExteraStrings(languageCode: item.presentationData.strings.baseLanguageCode)
 
-        func label(_ text: String, size: CGFloat = 14, color: UIColor? = nil) -> UILabel {
-            let label = UILabel()
-            label.text = text
-            label.font = .systemFont(ofSize: size, weight: .medium)
-            label.textColor = color ?? list.itemPrimaryTextColor
-            label.numberOfLines = 2
-            label.textAlignment = .center
-            return label
-        }
-
         let newContent: UIView
         switch item.preview {
         case let .pills(configuration):
-            let strip = (self.content as? ExteraPillStrip) ?? ExteraPillStrip(frame: .zero)
-            strip.update(configuration: configuration, language: item.presentationData.strings.baseLanguageCode,
-                foreground: list.itemPrimaryTextColor, accent: list.itemAccentColor,
-                surface: list.itemBlocksBackgroundColor, dark: item.presentationData.theme.overallDarkAppearance,
-                proxyEnabled: nil, active: true, permitRequests: false, selecting: { _ in })
-            newContent = strip
+            let preview = (self.content as? ExteraPillPreviewView) ?? ExteraPillPreviewView(frame: .zero)
+            preview.configure(configuration, context: item.account?.context, data: item.presentationData, strings: strings)
+            newContent = preview
         case let .avatars(fraction, uniform, animate):
             guard let account = item.account else { return }
             let preview = (self.content as? ExteraAvatarPreviewView) ?? ExteraAvatarPreviewView(frame: .zero)
@@ -130,11 +119,10 @@ private final class ExteraAppearancePreviewNode: ListViewItemNode {
             preview.configure(context: account.context, appearance: theme,
                 showReaction: !ExteraSettingsStore.shared.value(for: ExteraPreferences.hideReactionsInPrivateChats))
             newContent = preview
-        case .typography:
+        case let .typography(typography):
             guard let account = item.account else { return }
-            let preview = (self.content as? ExteraConversationPreviewView) ?? ExteraConversationPreviewView(frame: .zero)
-            preview.configure(context: account.context, appearance: .inherited,
-                showReaction: !ExteraSettingsStore.shared.value(for: ExteraPreferences.hideReactionsInPrivateChats))
+            let preview = (self.content as? ExteraTypographyPreviewView) ?? ExteraTypographyPreviewView(frame: .zero)
+            preview.configure(context: account.context, typography: typography, data: item.presentationData, strings: strings)
             newContent = preview
         case let .header(title, centered, status, composeInMenu, compactCompose, blur):
             guard let account = item.account else { return }
@@ -149,37 +137,22 @@ private final class ExteraAppearancePreviewNode: ListViewItemNode {
             newContent = preview
         case let .interface(config):
             let preview = (self.content as? ExteraInterfacePreviewView) ?? ExteraInterfacePreviewView(frame: .zero)
-            preview.configure(config: config, data: item.presentationData, strings: strings)
+            preview.configure(config: config, data: item.presentationData, strings: strings, account: item.account?.context)
             newContent = preview
-        case .menu:
+        case let .menu(menu, outline):
             guard let account = item.account else { return }
             let preview = (self.content as? ExteraContextMenuPreviewView) ?? ExteraContextMenuPreviewView(frame: .zero)
-            preview.configure(context: account.context, strings: strings)
+            preview.configure(context: account.context, strings: strings, appearance: menu, outline: outline)
             newContent = preview
         case let .messages(_, _, _, _, _, reactions):
             guard let account = item.account else { return }
-            let preview = (self.content as? ExteraConversationPreviewView) ?? ExteraConversationPreviewView(frame: .zero)
-            preview.configure(context: account.context, appearance: .inherited, showReaction: reactions)
+            let preview = (self.content as? ExteraMessageStylesPreviewView) ?? ExteraMessageStylesPreviewView(frame: .zero)
+            preview.configure(context: account.context, data: item.presentationData, strings: strings, reactions: reactions)
             newContent = preview
-        case let .appIcon(imageName, title, credit):
-            let icon = UIImageView(image: UIImage(bundleImageName: imageName))
-            icon.contentMode = .scaleAspectFit
-            icon.layer.cornerRadius = 15
-            icon.clipsToBounds = true
-            icon.heightAnchor.constraint(equalToConstant: 62).isActive = true
-            icon.widthAnchor.constraint(equalToConstant: 62).isActive = true
-            let stage = UIStackView(arrangedSubviews: [icon])
-            stage.isLayoutMarginsRelativeArrangement = true
-            stage.layoutMargins = UIEdgeInsets(top: 7, left: 16, bottom: 7, right: 16)
-            stage.backgroundColor = list.itemAccentColor.withAlphaComponent(0.15)
-            stage.layer.cornerRadius = 19
-            stage.alignment = .center
-            stage.spacing = 8
-            let stack = UIStackView(arrangedSubviews: [stage, label(title, size: 16), label(credit, size: 12, color: list.itemSecondaryTextColor)])
-            stack.axis = .vertical
-            stack.alignment = .center
-            stack.spacing = 5
-            newContent = stack
+        case let .geometry(geometry):
+            let preview = (self.content as? ExteraGeometryPreviewView) ?? ExteraGeometryPreviewView(frame: .zero)
+            preview.configure(appearance: geometry, data: item.presentationData, strings: strings)
+            newContent = preview
         }
 
         let layout = self.host.bounds.insetBy(dx: 10, dy: 10)

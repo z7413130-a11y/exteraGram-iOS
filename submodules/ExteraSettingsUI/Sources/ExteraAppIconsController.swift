@@ -5,6 +5,17 @@ import ItemListUI
 import PresentationDataUtils
 import SwiftSignalKit
 import TelegramPresentationData
+import UIKit
+
+func roundedExteraAppIcon(_ image: UIImage?) -> UIImage? {
+    guard let image else { return nil }
+    let size = CGSize(width: 30, height: 30)
+    return UIGraphicsImageRenderer(size: size).image { _ in
+        let bounds = CGRect(origin: .zero, size: size)
+        UIBezierPath(roundedRect: bounds, cornerRadius: 7).addClip()
+        image.draw(in: bounds)
+    }
+}
 
 private func appIconTitle(_ icon: PresentationAppIcon, _ strings: ExteraStrings) -> String {
     switch icon.name {
@@ -67,11 +78,6 @@ func exteraAppIconsController(context: AccountContext) -> ViewController {
         let data = ItemListPresentationData(presentation)
         let strings = ExteraStrings(languageCode: presentation.strings.baseLanguageCode)
         var rows: [SettingsRow] = []
-        if icons.indices.contains(selection) {
-            let current = icons[selection]
-            rows.append(SettingsRow(stableId: -1, section: 0, title: "", kind: .preview(.appIcon(imageName: current.imageName,
-                title: appIconTitle(current, strings), credit: current.isDefault ? "exteraGram iOS Port" : "Telegram iOS"))))
-        }
         rows += icons.enumerated().map { index, icon in
             let title = appIconTitle(icon, strings) + (index == installed ? strings.text(" · Active", " · Активная") : "")
             return SettingsRow(stableId: index, section: 1, title: title, kind: .appIcon(icon.imageName, index == selection))

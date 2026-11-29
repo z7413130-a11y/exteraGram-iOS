@@ -15,9 +15,9 @@ func exteraTabOrderController(context: AccountContext) -> ViewController {
     |> map { presentation, _ -> (ItemListControllerState, (ItemListNodeState, (Int, Bool?) -> Void)) in
         let strings = ExteraStrings(languageCode: presentation.strings.baseLanguageCode)
         let data = ItemListPresentationData(presentation)
-        let config = ExteraNavigationAppearance(store: store)
+        let config = ExteraNavigationAppearance(store: store, previewingBoth: true)
         var rows = [
-            SettingsRow(stableId: -2, section: 0, title: "", kind: .preview(.interface(config))),
+            SettingsRow(stableId: -2, section: 0, title: "", kind: .preview(.interface(config)), previewAccount: ExteraPreviewAccount(context: context)),
             SettingsRow(stableId: -1, section: 0,
                 title: strings.text("Hold the handle and drag a tab. Calls and News appear when available.",
                     "Зажми ручку справа и перетащи вкладку. Звонки и новости показываются, когда доступны."),
@@ -38,7 +38,7 @@ func exteraTabOrderController(context: AccountContext) -> ViewController {
     controller.setReorderEntry { (source: Int, destination: Int, rows: [SettingsRow]) -> Signal<Bool, NoError> in
         guard rows.indices.contains(source), case let .reorderTab(tab, _) = rows[source].kind,
               let first = rows.firstIndex(where: { $0.section == 1 }) else { return .single(false) }
-        var order = ExteraNavigationAppearance(store: store).order
+        var order = ExteraNavigationAppearance(store: store, previewingBoth: true).order
         guard let oldIndex = order.firstIndex(of: tab) else { return .single(false) }
         let newIndex = min(order.count - 1, max(0, destination - first))
         guard oldIndex != newIndex else { return .single(false) }

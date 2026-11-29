@@ -48,10 +48,6 @@ func exteraPillSettingsController(context: AccountContext) -> ViewController {
             update { $0.setEnabled(enabled, widget: widgets[id]) }
             return
         }
-        if widgets.indices.contains(id - 10) {
-            update { $0.moveUp(widgets[id - 10]) }
-            return
-        }
         let strings = ExteraStrings(languageCode: context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode)
         if ExteraPill.customSlots.indices.contains(id - 40) {
             let slot = ExteraPill.customSlots[id - 40]
@@ -65,11 +61,7 @@ func exteraPillSettingsController(context: AccountContext) -> ViewController {
             return
         }
         guard let row = PillRow(rawValue: id) else { return }
-        let preview: () -> ExteraLivePreview = {
-            var config = store.value(for: ExteraPreferences.pillStack).normalized
-            if config.widgets.isEmpty { config.widgets = widgets }
-            return .pills(config)
-        }
+        let preview: () -> ExteraLivePreview = { .pills(store.value(for: ExteraPreferences.pillStack).normalized) }
         func choices<T: Equatable>(_ options: [T], keyPath: WritableKeyPath<ExteraPillConfiguration, T>, format: (T) -> String) {
             controller?.push(exteraChoiceController(context: context, title: row.title(strings), selectedIndex: {
                 options.firstIndex(of: store.value(for: ExteraPreferences.pillStack).normalized[keyPath: keyPath])
@@ -127,22 +119,16 @@ func exteraPillSettingsController(context: AccountContext) -> ViewController {
         let strings = ExteraStrings(languageCode: presentation.strings.baseLanguageCode)
         let data = ItemListPresentationData(presentation)
         let config = store.value(for: ExteraPreferences.pillStack).normalized
-        var preview = config
-        if preview.widgets.isEmpty { preview.widgets = widgets }
         var rows = [
-            SettingsRow(stableId: -2, section: 0, title: "", kind: .preview(.pills(preview))),
+            SettingsRow(stableId: -2, section: 0, title: "", kind: .preview(.pills(config)), previewAccount: ExteraPreviewAccount(context: context)),
             SettingsRow(stableId: -1, section: 0,
-                title: strings.text("Enable widgets to show them in the chat list. Capsule values are read on this device.", "Включённые виджеты появятся в списке чатов. Данные капсул читаются на этом устройстве."),
+                title: strings.text("Hold and drag an enabled capsule to change its order.", "Зажми включённую капсулу и перетащи её, чтобы изменить порядок."),
                 kind: .note),
         ]
         for (index, widget) in widgets.enumerated() {
             let order = config.widgets.firstIndex(of: widget)
             let title = order.map { "\($0 + 1). \(widget.title(strings))" } ?? widget.title(strings)
             rows.append(SettingsRow(stableId: index, section: 1, title: title, kind: .toggle(order != nil)))
-        }
-        for (index, widget) in widgets.enumerated() where (config.widgets.firstIndex(of: widget) ?? 0) > 0 {
-            let title = strings.text("Move \(widget.title(strings)) up", "Поднять «\(widget.title(strings))»")
-            rows.append(SettingsRow(stableId: 10 + index, section: 2, title: title, kind: .action))
         }
         let options: [(PillRow, SettingsRow.Kind)] = [
             (.refresh, .disclosure("\(config.refreshInterval) \(strings.text("s", "с"))")),

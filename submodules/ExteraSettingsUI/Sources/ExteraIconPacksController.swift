@@ -132,7 +132,7 @@ func exteraIconPacksController(context: AccountContext) -> ViewController {
         let strings = ExteraStrings(languageCode: presentation.strings.baseLanguageCode)
         let data = ItemListPresentationData(presentation)
         let config = ExteraNavigationAppearance(store: store)
-        var rows = [SettingsRow(stableId: -1, section: 0, title: "", kind: .preview(.interface(ExteraNavigationAppearance(store: store, previewingBoth: true))))]
+        var rows = [SettingsRow(stableId: -1, section: 0, title: "", kind: .preview(.interface(ExteraNavigationAppearance(store: store, previewingBoth: true))), previewAccount: ExteraPreviewAccount(context: context))]
         rows += ExteraBuiltInIconPack.allCases.map { pack in
             SettingsRow(stableId: pack.rawValue, section: 1, title: pack.title(strings), kind: .language(config.iconPack == .builtIn(pack)))
         }

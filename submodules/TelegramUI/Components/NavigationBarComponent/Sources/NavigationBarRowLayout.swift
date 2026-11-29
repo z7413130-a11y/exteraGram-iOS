@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 import Display
+import ExteraSettings
 import GlassBackgroundComponent
 import SideColumnLayout
 
@@ -188,7 +189,9 @@ func navigationBarGlassTintColor(_ tint: NavigationBarComponent.Button.Tint, the
         if let glassTintColor = theme.glassTintColor {
             return .init(kind: .custom(style: theme.glassStyle == .clear ? .clear : .default, color: glassTintColor))
         }
-        return .init(kind: theme.glassStyle == .clear ? .clear : .panel)
+        let native = GlassBackgroundView.TintColor(kind: theme.glassStyle == .clear ? .clear : .panel)
+        let fill = theme.edgeEffectColor ?? (theme.overallDarkAppearance ? UIColor(white: 0.16, alpha: 1) : .white)
+        return native.applyingExteraStyle(ExteraGlobalAppearance.current.style, fill: fill)
     case .accent:
         return .init(kind: .custom(style: theme.glassStyle == .clear ? .clear : .default, color: theme.accentButtonColor))
     case .accentDisabled:

@@ -54,7 +54,7 @@ public enum ExteraHeaderBlur: Int, CaseIterable {
         }
         switch store.value(for: ExteraPreferences.interfaceStyle) {
         case .telegram: self = .standard
-        case .classic: self = .gradient
+        case .classic: self = .none
         case .liquidGlass: self = .progressive
         }
     }

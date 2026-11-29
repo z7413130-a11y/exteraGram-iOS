@@ -14,6 +14,7 @@ swift_library(
     deps = [
         "//submodules/Display",
         "//submodules/ComponentFlow",
+        "//submodules/ExteraSettings",
         "//submodules/TelegramPresentationData",
         "//submodules/AccountContext",
         "//submodules/TelegramCore",

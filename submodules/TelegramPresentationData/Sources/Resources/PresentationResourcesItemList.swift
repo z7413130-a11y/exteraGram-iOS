@@ -364,7 +364,8 @@ public struct PresentationResourcesItemList {
         if !top && !bottom {
             return nil
         }
-        let cornerRadius = ExteraAppearance.customSectionRadius ?? (glass ? 26.0 : 11.0)
+        let appearance = theme.exteraAppearance ?? ExteraGlobalAppearance.current
+        let cornerRadius = appearance.sectionCornerRadius(glass ? 26 : 11, maximum: 26)
         let key = PresentationResourceParameterKey.itemListCorners(top: top, bottom: bottom, radius: cornerRadius)
         return theme.image(key, { theme in
             return generateImage(CGSize(width: 56.0, height: 56.0), rotatedContext: { (size, context) in

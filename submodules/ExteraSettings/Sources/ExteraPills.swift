@@ -137,6 +137,12 @@ public struct ExteraPillConfiguration: Codable, Equatable {
         }
     }
 
+    public mutating func move(_ widget: ExteraPill, toPositionOf target: ExteraPill) {
+        guard widget != target, let source = self.widgets.firstIndex(of: widget), let destination = self.widgets.firstIndex(of: target) else { return }
+        self.widgets.remove(at: source)
+        self.widgets.insert(widget, at: destination)
+    }
+
     public mutating func moveUp(_ widget: ExteraPill) {
         guard let index = self.widgets.firstIndex(of: widget), index > 0 else { return }
         self.widgets.swapAt(index - 1, index)

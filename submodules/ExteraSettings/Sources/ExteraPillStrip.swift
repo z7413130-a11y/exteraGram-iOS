@@ -2,7 +2,7 @@ import Darwin
 import UIKit
 
 /// Displays device-local values. The owner can suspend sampling while its chat list is covered.
-public final class ExteraPillStrip: UIView, UIScrollViewDelegate {
+public final class ExteraPillStrip: UIView, UIScrollViewDelegate, UIDragInteractionDelegate, UIDropInteractionDelegate {
     private let scroll = UIScrollView()
     private let track = UIStackView()
     private var stacks: [UIStackView] = []
@@ -16,6 +16,13 @@ public final class ExteraPillStrip: UIView, UIScrollViewDelegate {
     private var proxyEnabled: Bool?
     private var active = false
     private var selecting: ((ExteraPill) -> Void)?
+    private var reorder: ((ExteraPill, ExteraPill) -> Void)?
+    private lazy var dropInteraction = UIDropInteraction(delegate: self)
+
+    private struct PillDrag {
+        weak var view: ExteraPillStrip?
+        let widget: ExteraPill
+    }
     private var timer: Timer?
     private var remoteTask: Task<Void, Never>?
     private var remoteValues: [ExteraPill: ExteraPillLiveData.Reading] = [:]
@@ -47,10 +54,16 @@ public final class ExteraPillStrip: UIView, UIScrollViewDelegate {
         self.remoteTask?.cancel()
     }
 
-    public func update(configuration: ExteraPillConfiguration, language: String, foreground: UIColor, accent: UIColor, surface: UIColor, dark: Bool, proxyEnabled: Bool?, active: Bool, permitRequests: Bool = true, selecting: @escaping (ExteraPill) -> Void) {
+    public func update(configuration: ExteraPillConfiguration, language: String, foreground: UIColor, accent: UIColor, surface: UIColor, dark: Bool, proxyEnabled: Bool?, active: Bool, permitRequests: Bool = true, reorder: ((ExteraPill, ExteraPill) -> Void)? = nil, selecting: @escaping (ExteraPill) -> Void) {
         let configuration = configuration.normalized
         let appearanceChanged = self.configuration != configuration || self.language != language || self.foreground != foreground
             || self.accent != accent || self.surface != surface || self.dark != dark
+        let reorderChanged = (self.reorder == nil) != (reorder == nil)
+        if reorderChanged {
+            if reorder == nil { self.scroll.removeInteraction(self.dropInteraction) }
+            else { self.scroll.addInteraction(self.dropInteraction) }
+        }
+        self.reorder = reorder
         let proxyChanged = self.proxyEnabled != proxyEnabled
         let remoteAllowed = permitRequests && configuration.allowExternalSources == true
         let remoteChanged = self.remoteAllowed != remoteAllowed || self.configuration.weatherCity != configuration.weatherCity
@@ -66,7 +79,7 @@ public final class ExteraPillStrip: UIView, UIScrollViewDelegate {
         self.proxyEnabled = proxyEnabled
         self.active = active
         self.selecting = selecting
-        if appearanceChanged || remoteChanged {
+        if appearanceChanged || remoteChanged || reorderChanged {
             self.rebuild()
         }
         if proxyChanged || appearanceChanged {
@@ -120,7 +133,7 @@ public final class ExteraPillStrip: UIView, UIScrollViewDelegate {
             let stack = UIStackView()
             stack.spacing = 8
             stack.accessibilityElementsHidden = repeated && index != 1
-            for widget in self.configuration.widgets {
+            for (position, widget) in self.configuration.widgets.enumerated() {
                 let button = UIButton(type: .system)
                 button.tintColor = self.accent
                 button.layer.cornerCurve = .continuous
@@ -152,7 +165,25 @@ public final class ExteraPillStrip: UIView, UIScrollViewDelegate {
                     button.layer.borderColor = self.foreground.withAlphaComponent(0.18).cgColor
                 }
                 button.heightAnchor.constraint(equalToConstant: CGFloat(self.configuration.capsuleHeight)).isActive = true
-                if widget.usesNetwork && self.remoteAllowed {
+                if self.reorder != nil {
+                    let interaction = UIDragInteraction(delegate: self)
+                    interaction.isEnabled = true
+                    button.addInteraction(interaction)
+                    button.accessibilityTraits = .staticText
+                    let strings = ExteraStrings(languageCode: self.language)
+                    var actions: [UIAccessibilityCustomAction] = []
+                    for (offset, title) in [(-1, strings.text("Move earlier", "Передвинуть раньше")), (1, strings.text("Move later", "Передвинуть позже"))] {
+                        let target = position + offset
+                        guard self.configuration.widgets.indices.contains(target) else { continue }
+                        let neighbor = self.configuration.widgets[target]
+                        actions.append(UIAccessibilityCustomAction(name: title) { [weak self] _ in
+                            guard let reorder = self?.reorder else { return false }
+                            reorder(widget, neighbor)
+                            return true
+                        })
+                    }
+                    button.accessibilityCustomActions = actions
+                } else if widget.usesNetwork && self.remoteAllowed {
                     button.addAction(UIAction { [weak self] _ in self?.refreshRemote() }, for: .touchUpInside)
                 } else if widget == .memory || widget == .proxy {
                     button.addAction(UIAction { [weak self] _ in self?.selecting?(widget) }, for: .touchUpInside)
@@ -169,6 +200,43 @@ public final class ExteraPillStrip: UIView, UIScrollViewDelegate {
         for widget in self.configuration.widgets { self.refresh(widget: widget) }
         self.needsLoopPosition = true
         self.setNeedsLayout()
+    }
+
+    public func dragInteraction(_ interaction: UIDragInteraction, itemsForBeginning session: UIDragSession) -> [UIDragItem] {
+        guard self.reorder != nil, let button = interaction.view as? UIButton,
+              let widget = self.buttons.first(where: { $0.value.contains(where: { $0 === button }) })?.key else { return [] }
+        let item = UIDragItem(itemProvider: NSItemProvider(object: widget.rawValue as NSString))
+        item.localObject = PillDrag(view: self, widget: widget)
+        return [item]
+    }
+
+    public func dragInteraction(_ interaction: UIDragInteraction, sessionAllowsMoveOperation session: UIDragSession) -> Bool { true }
+
+    public func dragInteraction(_ interaction: UIDragInteraction, sessionIsRestrictedToDraggingApplication session: UIDragSession) -> Bool { true }
+
+    private func draggedPill(_ session: UIDropSession) -> ExteraPill? {
+        guard self.reorder != nil, session.localDragSession != nil,
+              let item = session.items.first?.localObject as? PillDrag, item.view === self else { return nil }
+        return item.widget
+    }
+
+    public func dropInteraction(_ interaction: UIDropInteraction, canHandle session: UIDropSession) -> Bool {
+        return self.draggedPill(session) != nil
+    }
+
+    public func dropInteraction(_ interaction: UIDropInteraction, sessionDidUpdate session: UIDropSession) -> UIDropProposal {
+        return UIDropProposal(operation: self.draggedPill(session) == nil ? .forbidden : .move)
+    }
+
+    public func dropInteraction(_ interaction: UIDropInteraction, performDrop session: UIDropSession) {
+        guard let source = self.draggedPill(session), let reorder = self.reorder else { return }
+        let point = session.location(in: self)
+        let hits = self.buttons.flatMap { widget, instances in
+            instances.map { (widget, $0.convert($0.bounds, to: self)) }
+        }.filter { $0.1.intersects(self.bounds) }
+        guard let target = hits.min(by: { abs($0.1.midX - point.x) < abs($1.1.midX - point.x) })?.0,
+              source != target else { return }
+        reorder(source, target)
     }
 
     private func updateTimer() {

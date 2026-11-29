@@ -30,6 +30,7 @@ public enum ExteraMenuOutline: Int, CaseIterable, Codable {
 public struct ExteraMenuAppearance: Codable, Equatable {
     public var material: ExteraMenuMaterial = .automatic
     public var radius = 26
+    public var hasExplicitRadius: Bool?
     public var opacity = 76
     public var blur = 64
     public var saturation = 60
@@ -42,7 +43,9 @@ public struct ExteraMenuAppearance: Codable, Equatable {
         if self.material == .automatic {
             switch style {
             case .telegram: copy.material = .telegram
-            case .classic: copy.material = .frosted
+            case .classic:
+                copy.material = .frosted
+                if !(self.hasExplicitRadius ?? (self.radius != Self().radius)) { copy.radius = 8 }
             case .liquidGlass: copy.material = .liquidGlass
             }
         }

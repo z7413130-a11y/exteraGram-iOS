@@ -360,7 +360,7 @@ final class TabBarControllerNode: ASDisplayNode {
                 axis: sidePlacement == nil ? .horizontal : .vertical,
                 isCompact: isCompact,
                 usesSystemLayout: !isWide,
-                horizontalCornerRadius: style == .telegram ? nil : self.exteraAppearance.map { CGFloat($0.interface.barRadius) }
+                horizontalCornerRadius: self.exteraAppearance?.tabBarCornerRadius
             )),
             environment: {},
             containerSize: sidePlacement?.frame.size ?? CGSize(width: params.layout.size.width - tabBarSideInset * 2.0, height: 100.0)
@@ -384,7 +384,7 @@ final class TabBarControllerNode: ASDisplayNode {
                 self.view.addSubview(tabBarComponentView)
             }
             let tabBarAlpha: CGFloat = params.toolbar == nil ? 1.0 : 0.0
-            if style == .glass, let appearance = self.exteraAppearance, !self.tabBarHidden, keyboardBottomInset == 0,
+            if let appearance = self.exteraAppearance, let surfaceStyle = appearance.tabBarMaterial, !self.tabBarHidden, keyboardBottomInset == 0,
                let region = (tabBarComponentView as? TabBarComponent.View)?.tabRegionFrame, !region.isEmpty {
                 let materialFrame = region.offsetBy(dx: tabBarFrame.minX, dy: tabBarFrame.minY)
                 let material = self.exteraMaterialView ?? ExteraMaterialView(frame: .zero)
@@ -392,7 +392,7 @@ final class TabBarControllerNode: ASDisplayNode {
                     self.exteraMaterialView = material
                     self.view.insertSubview(material, belowSubview: tabBarComponentView)
                 }
-                material.update(style: .liquidGlass, fill: self.theme.rootController.tabBar.backgroundColor,
+                material.update(style: surfaceStyle, fill: self.theme.rootController.tabBar.backgroundColor,
                     tint: self.theme.rootController.tabBar.selectedIconColor, dark: self.theme.overallDarkAppearance,
                     radius: min(CGFloat(appearance.interface.barRadius), materialFrame.height / 2))
                 tabBarFrameTransition.updateFrame(view: material, frame: materialFrame)

@@ -140,7 +140,7 @@ public final class ExteraDrawerView: UIView {
             configuration.baseForegroundColor = row.selected ? accent : foreground
             if row.selected || geometry.dividers == .segments {
                 configuration.background.backgroundColor = accent.withAlphaComponent(row.selected ? 0.18 : 0.08)
-                configuration.background.cornerRadius = CGFloat(geometry.buttonRadius)
+                configuration.background.cornerRadius = geometry.controlRadius(10, height: 44, style: appearance.surfaceStyle)
                 if row.selected { button.accessibilityTraits.insert(.selected) }
             }
             button.configuration = configuration

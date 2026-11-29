@@ -85,12 +85,12 @@ final class ExteraChatHeaderPreviewView: UIView {
     private let bar = ComponentView<Empty>()
     private var render: ((ComponentTransition) -> Void)?
 
-    func configure(context: AccountContext, title: String, centered: Bool, status: Bool, composeInMenu: Bool, compactCompose: Bool, blur: ExteraHeaderBlur, search: Bool = false, stories: Bool = false) {
+    func configure(context: AccountContext, title: String, centered: Bool, status: Bool, composeInMenu: Bool, compactCompose: Bool, blur: ExteraHeaderBlur, search: Bool = false, stories: Bool = false, drawerMode: ExteraDrawerMode? = nil, openDrawer: (() -> Void)? = nil) {
         let subscriptions = stories ? previewStorySubscriptions() : nil
         self.render = { [weak self, weak context] transition in
             guard let self, let context, self.bounds.width > 60 else { return }
             let data = context.sharedContext.currentPresentationData.with { $0 }
-            let drawer = ExteraNavigationAppearance().drawerMode != .tabs
+            let drawer = (drawerMode ?? ExteraNavigationAppearance().drawerMode) != .tabs
             let menuImage = ExteraIconPack().navigationMenuImage
             let leading: NavigationBarComponent.Button.Content
             if drawer, let menuImage {
@@ -101,7 +101,8 @@ final class ExteraChatHeaderPreviewView: UIView {
             let titleContent = NetworkStatusTitle(text: title, activity: false, hasProxy: false, connectsViaProxy: false,
                 isPasscodeSet: false, isManuallyLocked: false, peerStatus: status ? .premium : nil)
             let content = ChatListHeaderComponent.Content(title: title, titleComponent: nil, chatListTitle: titleContent,
-                leftButton: .init(id: "previewEdit", content: leading, action: { _ in }),
+                leftButton: .init(id: "previewEdit", content: leading, action: { _ in if drawer { openDrawer?() } },
+                    accessibilityLabel: drawer ? ExteraStrings(languageCode: data.strings.baseLanguageCode).text("Open menu", "Открыть меню") : nil),
                 rightButtons: [.init(id: "previewCompose", content: composeInMenu ? .more : .icon(imageName: "Chat List/ComposeIcon"),
                     glassCornerRadius: compactCompose ? 9 : nil, action: { _ in })],
                 backPressed: nil, overflowInfo: [:])
@@ -123,11 +124,12 @@ final class ExteraChatHeaderPreviewView: UIView {
                 environment: {}, containerSize: self.bounds.size)
             if let view = self.bar.view as? ChatListNavigationBar.View {
                 if view.superview == nil {
-                    view.isUserInteractionEnabled = false
                     self.addSubview(view)
                 }
+                view.isUserInteractionEnabled = drawer && openDrawer != nil
                 transition.setFrame(view: view, frame: CGRect(origin: .zero, size: size))
-                view.applyScroll(offset: 0, allowAvatarsExpansion: false, transition: transition)
+                let offset = stories ? -ChatListNavigationBar.storiesScrollHeight : 0
+                view.applyScroll(offset: offset, allowAvatarsExpansion: stories, forceUpdate: true, transition: transition)
             }
         }
         self.render?(UIAccessibility.isReduceMotionEnabled ? .immediate : .easeInOut(duration: 0.22))
@@ -195,6 +197,7 @@ final class ExteraNativeChatListPreviewView: UIView {
     private var nodes: [ListViewItemNode] = []
     private var items: [ListViewItem] = []
     private var showsSearch = false
+    private var showsStories = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -203,22 +206,24 @@ final class ExteraNativeChatListPreviewView: UIView {
         self.scroll.addSubview(self.rows.view)
         self.addSubview(self.scroll)
         self.addSubview(self.header)
+        self.snow.isUserInteractionEnabled = false
         self.addSubview(self.snow)
     }
 
     required init?(coder: NSCoder) { return nil }
 
-    func configure(context: AccountContext, stories: Bool, search: Bool, snow: Bool) {
+    func configure(context: AccountContext, stories: Bool, search: Bool, snow: Bool, drawerMode: ExteraDrawerMode? = nil, openDrawer: (() -> Void)? = nil) {
         let store = ExteraSettingsStore.shared
         let data = context.sharedContext.currentPresentationData.with { $0 }
         let strings = ExteraStrings(languageCode: data.strings.baseLanguageCode)
         let title = ExteraChatListTitle(rawValue: store.value(for: ExteraPreferences.titleText)) ?? .chats
         self.showsSearch = search
+        self.showsStories = stories
         self.backgroundColor = data.theme.chatList.backgroundColor
         self.header.configure(context: context, title: title.title(strings), centered: ExteraChatTitlePlacement(store: store) == .center,
             status: !store.value(for: ExteraPreferences.hideActionBarStatus),
             composeInMenu: store.value(for: ExteraPreferences.hideFloatingButton), compactCompose: store.value(for: ExteraPreferences.squareFab),
-            blur: ExteraHeaderBlur(store: store), search: search, stories: stories)
+            blur: ExteraHeaderBlur(store: store), search: search, stories: stories, drawerMode: drawerMode, openDrawer: openDrawer)
         self.items = exteraMakeChatListPreviewItems?(context) ?? []
         self.snow.update(active: snow, color: data.theme.rootController.navigationBar.primaryTextColor)
         self.setNeedsLayout()
@@ -227,13 +232,13 @@ final class ExteraNativeChatListPreviewView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         guard self.bounds.width > 72 else { return }
-        let headerHeight: CGFloat = self.showsSearch ? 111 : 55
+        let headerHeight = (self.showsSearch ? 111.0 : 55.0) + (self.showsStories ? ChatListNavigationBar.storiesScrollHeight : 0)
         self.header.frame = CGRect(x: 0, y: 0, width: self.bounds.width, height: headerHeight)
         self.snow.frame = self.header.frame
         self.scroll.frame = CGRect(x: 0, y: headerHeight, width: self.bounds.width, height: max(1, self.bounds.height - headerHeight))
         let params = ListViewItemLayoutParams(width: self.scroll.bounds.width, leftInset: 0, rightInset: 0,
             availableHeight: self.scroll.bounds.height)
-        updatePreviewRows(items: self.items, nodes: &self.nodes, container: self.rows, params: params)
+        updateExteraPreviewRows(items: self.items, nodes: &self.nodes, container: self.rows, params: params)
         let size = CGSize(width: self.scroll.bounds.width, height: self.nodes.reduce(0) { $0 + $1.frame.height })
         self.scroll.contentSize = size
         self.rows.frame = CGRect(origin: .zero, size: size)
@@ -246,7 +251,7 @@ final class ExteraNativeChatListPreviewView: UIView {
     }
 }
 
-private func updatePreviewRows(items: [ListViewItem], nodes: inout [ListViewItemNode], container: ASDisplayNode, params: ListViewItemLayoutParams) {
+func updateExteraPreviewRows(items: [ListViewItem], nodes: inout [ListViewItemNode], container: ASDisplayNode, params: ListViewItemLayoutParams) {
     while nodes.count > items.count { nodes.removeLast().removeFromSupernode() }
     for index in items.indices {
         let item = items[index]
@@ -275,6 +280,7 @@ private func updatePreviewRows(items: [ListViewItem], nodes: inout [ListViewItem
 }
 
 final class ExteraConversationPreviewView: UIView {
+    enum Sample { case conversation, messages, sticker }
     private static let bundledSticker: Data? = Bundle.main.url(forResource: "ExteraPreviewSticker", withExtension: "webp").flatMap { try? Data(contentsOf: $0) }
     private let scroll = UIScrollView()
     private let rows = ASDisplayNode()
@@ -288,6 +294,7 @@ final class ExteraConversationPreviewView: UIView {
     private var showReaction = true
     private var reactionSelected = false
     private var lastSize = CGSize.zero
+    private var sample: Sample = .conversation
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -304,14 +311,19 @@ final class ExteraConversationPreviewView: UIView {
 
     deinit { self.reactionsDisposable.dispose() }
 
-    func configure(context: AccountContext, appearance: ExteraChatTheme, showReaction: Bool) {
+    func configure(context: AccountContext, appearance: ExteraChatTheme, showReaction: Bool, sample: Sample = .conversation) {
+        if self.sample != sample {
+            self.sample = sample
+            self.nodes.forEach { $0.removeFromSupernode() }
+            self.nodes.removeAll()
+        }
         if self.context !== context {
             self.context = context
             self.background?.view.removeFromSuperview()
             self.background = nil
             for node in self.nodes { node.removeFromSupernode() }
             self.nodes.removeAll()
-            self.sticker = Self.loadSticker(context: context)
+            self.sticker = nil
             self.availableReactions = nil
             self.reactionsDisposable.set((context.engine.stickers.availableReactions()
             |> take(1)
@@ -320,6 +332,7 @@ final class ExteraConversationPreviewView: UIView {
                 self?.updateMessages(animated: false)
             }))
         }
+        if sample != .messages && self.sticker == nil { self.sticker = Self.loadSticker(context: context) }
         self.appearance = appearance
         self.showReaction = showReaction
         self.updateMessages(animated: self.lastSize == self.bounds.size)
@@ -337,14 +350,14 @@ final class ExteraConversationPreviewView: UIView {
 
     private static func loadSticker(context: AccountContext) -> TelegramMediaFile? {
         guard let data = bundledSticker else { return nil }
-        let fileId: Int64 = -441_109_755_238
+        let fileId: Int64 = -441_109_755_239
         let resource = LocalFileMediaResource(fileId: fileId)
         context.engine.resources.storeResourceData(id: EngineMediaResource.Id(resource.id), data: data, synchronous: true)
         return TelegramMediaFile(fileId: EngineMedia.Id(namespace: 0, id: fileId), partialReference: nil,
             resource: resource, previewRepresentations: [], videoThumbnails: [], immediateThumbnailData: nil,
             mimeType: "image/webp", size: Int64(data.count),
             attributes: [.Sticker(displayText: "", packReference: nil, maskData: nil),
-                         .ImageSize(size: PixelDimensions(width: 512, height: 401))], alternativeRepresentations: [])
+                         .ImageSize(size: PixelDimensions(width: 512, height: 512))], alternativeRepresentations: [])
     }
 
     private func updateMessages(animated: Bool) {
@@ -358,7 +371,7 @@ final class ExteraConversationPreviewView: UIView {
             if let previewTheme = makePresentationTheme(mediaBox: context.sharedContext.accountManager.mediaBox,
                 themeReference: .builtin(theme.overallDarkAppearance ? .night : .day), accentColor: UIColor(rgb: palette.accent),
                 bubbleColors: [palette.outgoing], wallpaper: wallpaper) {
-                theme = previewTheme
+                theme = previewTheme.withExteraAppearance(theme.exteraAppearance ?? ExteraGlobalAppearance.current)
             }
         }
 
@@ -388,12 +401,12 @@ final class ExteraConversationPreviewView: UIView {
                 peers: [:], associatedMessages: [:], associatedMessageIds: [],
                 associatedMedia: [:], associatedThreadInfo: nil, associatedStories: [:])
         }
-        var samples = [
+        var samples = self.sample == .sticker ? [] : [
             sample(id: 1, outgoing: false, text: strings.text("Did you see the new theme? 👋", "Видел новую тему? 👋")),
             sample(id: 2, outgoing: true, text: strings.text("Yes, it looks great!", "Да, отлично выглядит!"),
                 edited: true),
         ]
-        if let sticker = self.sticker {
+        if self.sample != .messages, let sticker = self.sticker {
             samples.append(sample(id: 3, outgoing: false, text: "", media: [.file(sticker)]))
         }
 
@@ -415,7 +428,7 @@ final class ExteraConversationPreviewView: UIView {
         let transition: ContainedViewLayoutTransition = animated && !UIAccessibility.isReduceMotionEnabled
             ? .animated(duration: 0.22, curve: .easeInOut) : .immediate
 
-        updatePreviewRows(items: items, nodes: &self.nodes, container: self.rows, params: params)
+        updateExteraPreviewRows(items: items, nodes: &self.nodes, container: self.rows, params: params)
 
         let height = max(self.bounds.height, self.nodes.reduce(16) { $0 + $1.frame.height })
         let size = CGSize(width: self.bounds.width, height: height)

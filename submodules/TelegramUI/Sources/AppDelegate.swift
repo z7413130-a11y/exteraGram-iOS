@@ -412,12 +412,15 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         }
         defaultAlertSurface = { dark in
             let radius = ExteraAppearance.customSectionRadius
-            if UIAccessibility.isReduceTransparencyEnabled { return (dark ? .dark : .light, radius) }
+            if UIAccessibility.isReduceTransparencyEnabled {
+                let square = ExteraGlobalAppearance.current.style == .classic
+                return (dark ? .dark : .light, radius ?? (square ? 8 : nil))
+            }
             switch ExteraSettingsStore.shared.value(for: ExteraPreferences.interfaceStyle) {
             case .telegram:
                 return (dark ? .dark : .light, radius)
             case .classic:
-                return (dark ? .systemChromeMaterialDark : .systemChromeMaterialLight, radius ?? 12)
+                return (dark ? .systemChromeMaterialDark : .systemChromeMaterialLight, radius ?? 8)
             case .liquidGlass:
                 return (dark ? .systemThinMaterialDark : .systemThinMaterialLight, radius ?? 22)
             }

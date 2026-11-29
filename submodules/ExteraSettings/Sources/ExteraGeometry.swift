@@ -27,6 +27,20 @@ public struct ExteraGeometry: Codable, Equatable {
         return self.hasExplicitButtonRadius ?? (self.buttonRadius != Self().buttonRadius)
     }
 
+    public func controlRadius(_ original: CGFloat, height: CGFloat, style: ExteraSurfaceStyle) -> CGFloat {
+        let radius: CGFloat
+        if self.usesCustomButtonRadius {
+            radius = CGFloat(self.buttonRadius)
+        } else {
+            switch style {
+            case .telegram: radius = original
+            case .classic: radius = min(original, 8)
+            case .liquidGlass: radius = max(original, 18)
+            }
+        }
+        return min(max(0, height / 2), radius)
+    }
+
     public var normalized: Self {
         var copy = self
         copy.buttonRadius = min(22, max(0, self.buttonRadius))

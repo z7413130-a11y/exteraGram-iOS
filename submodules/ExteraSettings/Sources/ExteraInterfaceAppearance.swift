@@ -82,6 +82,7 @@ public struct ExteraInterfaceAppearance: Codable, Equatable {
     public var barRadius = 24
     public var surfaceStyle: ExteraSurfaceStyle = .telegram
     public var inheritBarStyle: Bool?
+    public var hasExplicitBarRadius: Bool?
     public var inheritDrawerStyle: Bool?
 
     public func resolved(for style: ExteraSurfaceStyle) -> Self {
@@ -89,7 +90,9 @@ public struct ExteraInterfaceAppearance: Codable, Equatable {
         if self.inheritBarStyle ?? (self.barStyle == .telegram) {
             switch style {
             case .telegram: result.barStyle = .telegram
-            case .classic: result.barStyle = .floating
+            case .classic:
+                result.barStyle = .floating
+                if !(self.hasExplicitBarRadius ?? (self.barRadius != Self().barRadius)) { result.barRadius = 8 }
             case .liquidGlass: result.barStyle = .glass
             }
         }

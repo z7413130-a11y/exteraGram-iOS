@@ -17,10 +17,13 @@ func exteraInterfaceController(context: AccountContext) -> ViewController {
         let text = ExteraStrings(languageCode: context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode)
         func edit<T: Equatable>(_ title: String, options: [T], keyPath: WritableKeyPath<ExteraInterfaceAppearance, T>, labels: (T) -> String) {
             controller?.push(exteraChoiceController(context: context, title: title, selectedIndex: {
-                options.firstIndex(of: store.value(for: ExteraPreferences.interfaceAppearance).normalized[keyPath: keyPath])
+                let config = store.value(for: ExteraPreferences.interfaceAppearance).normalized
+                let current = row == .radius ? config.resolved(for: store.value(for: ExteraPreferences.interfaceStyle)) : config
+                return options.firstIndex(of: current[keyPath: keyPath])
             }, titles: options.map(labels), preview: { .interface(ExteraNavigationAppearance(store: store)) }, select: { index in
                 var value = store.value(for: ExteraPreferences.interfaceAppearance).normalized
                 value[keyPath: keyPath] = options[index]
+                if row == .radius { value.hasExplicitBarRadius = true }
                 store.set(value.normalized, for: ExteraPreferences.interfaceAppearance)
             }))
         }
@@ -76,7 +79,7 @@ func exteraInterfaceController(context: AccountContext) -> ViewController {
             (.useAppBar, text.text("Use interface style for bar", "Применять стиль приложения к панели"), .toggle(automaticBar)),
             (.useAppDrawer, text.text("Use interface style for menu", "Применять стиль приложения к боковому меню"), .toggle(automaticDrawer)),
         ]
-        let rows = [SettingsRow(stableId: -1, section: 0, title: "", kind: .preview(.interface(config)))] + options.filter {
+        let rows = [SettingsRow(stableId: -1, section: 0, title: "", kind: .preview(.interface(config)), previewAccount: ExteraPreviewAccount(context: context))] + options.filter {
             ($0.0 != .bar || !automaticBar) && ($0.0 != .material || !automaticDrawer)
         }.map { row, title, kind in
             SettingsRow(stableId: row.rawValue, section: row.rawValue < 4 ? 1 : 2, title: title, kind: kind)
@@ -112,7 +115,7 @@ private func exteraDrawerItemsController(context: AccountContext) -> ViewControl
         let text = ExteraStrings(languageCode: presentation.strings.baseLanguageCode)
         let data = ItemListPresentationData(presentation)
         let config = ExteraNavigationAppearance(store: store)
-        var rows = [SettingsRow(stableId: -1, section: 0, title: "", kind: .preview(.interface(config)))]
+        var rows = [SettingsRow(stableId: -1, section: 0, title: "", kind: .preview(.interface(config)), previewAccount: ExteraPreviewAccount(context: context))]
         for (id, item) in items.enumerated() where !item.locked {
             rows.append(SettingsRow(stableId: id, section: 1, title: item.title(text), kind: .toggle(!config.interface.hiddenDrawerItems.contains(item))))
         }

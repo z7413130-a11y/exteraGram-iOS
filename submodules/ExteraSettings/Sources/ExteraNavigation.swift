@@ -33,6 +33,18 @@ public struct ExteraNavigationAppearance: Equatable {
     public let geometry: ExteraGeometry
     public let sectionRadius: Double
     public let interface: ExteraInterfaceAppearance
+    public let style: ExteraSurfaceStyle
+
+    public var tabBarCornerRadius: CGFloat? {
+        if self.interface.barStyle == .telegram { return nil }
+        return CGFloat(self.interface.barRadius)
+    }
+
+    public var tabBarMaterial: ExteraSurfaceStyle? {
+        if self.interface.barStyle == .glass { return .liquidGlass }
+        if self.interface.barStyle == .floating, self.style == .classic { return .classic }
+        return nil
+    }
 
     public init(store: ExteraSettingsStore = .shared, previewingBoth: Bool = false) {
         self.order = Self.completeOrder(store.value(for: ExteraPreferences.rootTabOrder))
@@ -43,8 +55,11 @@ public struct ExteraNavigationAppearance: Equatable {
         self.iconPack = ExteraIconPack(store: store)
         self.motion = ExteraMotion(store: store)
         self.geometry = store.value(for: ExteraPreferences.geometry).normalized
-        self.sectionRadius = min(32, max(0, store.value(for: ExteraPreferences.sectionRadius)))
-        self.interface = appearance.resolved(for: store.value(for: ExteraPreferences.interfaceStyle))
+        let style = store.value(for: ExteraPreferences.interfaceStyle)
+        self.style = style
+        self.interface = appearance.resolved(for: style)
+        let drawerRadius: Double = self.interface.surfaceStyle == .classic ? 8 : 20
+        self.sectionRadius = min(32, max(0, store.storedValue(for: ExteraPreferences.sectionRadius) ?? drawerRadius))
         self.drawerMode = previewingBoth ? .both : appearance.drawerMode(enabled: store.value(for: ExteraPreferences.navigationDrawer))
     }
 

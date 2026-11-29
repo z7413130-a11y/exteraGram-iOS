@@ -1,3 +1,4 @@
+import Display
 import ExteraSettings
 import TelegramPresentationData
 import UIKit
@@ -39,25 +40,39 @@ enum ExteraAppearancePage: Int, CaseIterable {
         }
     }
 
-    var icon: UIImage? {
-        switch self {
-        case .avatars: return PresentationResourcesSettings.contacts
-        case .chatList: return PresentationResourcesSettings.privateChats
-        case .header: return PresentationResourcesSettings.appearance
-        case .folders: return PresentationResourcesSettings.chatFolders
-        case .navigation: return PresentationResourcesSettings.devices
-        case .appIcons: return PresentationResourcesSettings.stories
-        case .messages: return PresentationResourcesSettings.stickers
-        case .pills: return PresentationResourcesSettings.dataUsage
-        case .menuMaterials: return PresentationResourcesSettings.security
-        case .typography: return PresentationResourcesSettings.emoji
-        case .motion: return PresentationResourcesSettings.powerSaving
-        case .icons: return PresentationResourcesSettings.language
-        case .chatThemes: return PresentationResourcesSettings.yourColor
-        case .style: return PresentationResourcesSettings.appearance
-        case .geometry: return PresentationResourcesSettings.storageUsage
+    private static let icons: [ExteraAppearancePage: UIImage] = {
+        let symbols: [(ExteraAppearancePage, String, UIColor)] = [
+            (.avatars, "person.crop.circle", UIColor(rgb: 0x6257C8)),
+            (.chatList, "bubble.left.and.bubble.right", UIColor(rgb: 0x2672C9)),
+            (.header, "rectangle.topthird.inset.filled", UIColor(rgb: 0x177D9F)),
+            (.folders, "folder.fill", UIColor(rgb: 0x227DB7)),
+            (.navigation, "rectangle.bottomthird.inset.filled", UIColor(rgb: 0x5862C7)),
+            (.messages, "text.bubble.fill", UIColor(rgb: 0x238555)),
+            (.pills, "capsule.fill", UIColor(rgb: 0x804EB6)),
+            (.menuMaterials, "rectangle.on.rectangle", UIColor(rgb: 0x536E98)),
+            (.typography, "textformat", UIColor(rgb: 0x9B4FAA)),
+            (.motion, "waveform", UIColor(rgb: 0xB96226)),
+            (.icons, "square.grid.2x2", UIColor(rgb: 0x386AC1)),
+            (.style, "paintpalette.fill", UIColor(rgb: 0xA94978)),
+            (.geometry, "square.dashed", UIColor(rgb: 0x257E81)),
+        ]
+        var icons: [ExteraAppearancePage: UIImage] = [:]
+        for (page, name, color) in symbols {
+            let glyph = UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold))
+                ?? UIImage(systemName: "square", withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold))
+            icons[page] = UIGraphicsImageRenderer(size: CGSize(width: 30, height: 30)).image { _ in
+                color.setFill()
+                UIBezierPath(roundedRect: CGRect(x: 0, y: 0, width: 30, height: 30), cornerRadius: 8).fill()
+                if let glyph {
+                    glyph.withTintColor(.white, renderingMode: .alwaysOriginal).draw(
+                        at: CGPoint(x: (30 - glyph.size.width) / 2, y: (30 - glyph.size.height) / 2))
+                }
+            }.withRenderingMode(.alwaysOriginal)
         }
-    }
+        return icons
+    }()
+
+    var icon: UIImage? { Self.icons[self] }
 
     func preview(store: ExteraSettingsStore, strings: ExteraStrings) -> ExteraLivePreview? {
         switch self {
@@ -94,7 +109,8 @@ enum ExteraAppearancePage: Int, CaseIterable {
                 reactions: !store.value(for: ExteraPreferences.hideReactionsInPrivateChats))
         case .typography: return .typography(store.value(for: ExteraPreferences.typography).normalized)
         case .motion: return .motion(ExteraMotion(store: store))
-        case .icons, .style, .geometry: return .interface(ExteraNavigationAppearance(store: store, previewingBoth: true))
+        case .geometry: return .geometry(ExteraGlobalAppearance(store: store))
+        case .icons, .style: return .interface(ExteraNavigationAppearance(store: store, previewingBoth: true))
         case .chatThemes: return .chatTheme(.inherited)
         case .appIcons, .pills, .menuMaterials:
             return nil

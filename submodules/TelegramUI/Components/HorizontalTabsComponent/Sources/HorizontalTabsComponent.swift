@@ -1,3 +1,4 @@
+import ExteraSettings
 import Foundation
 import UIKit
 import Display
@@ -812,7 +813,9 @@ public final class HorizontalTabsComponent: Component {
                 isLifted = false
             }
             let lensSize = layoutData.lensSize
-            self.lensView.update(size: lensSize, selectionOrigin: CGPoint(x:  -self.scrollView.contentOffset.x + layoutData.selectedItemFrame.minX, y: 0.0), selectionSize: CGSize(width: layoutData.selectedItemFrame.width, height: lensSize.height), inset: 0.0, liftedInset: 6.0, isDark: component.theme.overallDarkAppearance, isLifted: isLifted, isCollapsed: layoutData.isSelectionHidden, transition: transition)
+            let appearance = component.theme.exteraAppearance ?? ExteraGlobalAppearance.current
+            let radius = appearance.style == .telegram && !appearance.geometry.usesCustomButtonRadius ? nil : appearance.controlRadius(lensSize.height * 0.5, height: lensSize.height)
+            self.lensView.update(size: lensSize, cornerRadius: radius, selectionOrigin: CGPoint(x:  -self.scrollView.contentOffset.x + layoutData.selectedItemFrame.minX, y: 0.0), selectionSize: CGSize(width: layoutData.selectedItemFrame.width, height: lensSize.height), inset: 0.0, liftedInset: 6.0, isDark: component.theme.overallDarkAppearance, isLifted: isLifted, isCollapsed: layoutData.isSelectionHidden, transition: transition)
             
             transition.setPosition(view: self.selectedScrollView, position: CGRect(origin: CGPoint(), size: lensSize).center)
             transition.setBounds(view: self.selectedScrollView, bounds: CGRect(origin: CGPoint(x: self.scrollView.contentOffset.x, y: 0.0), size: lensSize))
@@ -1117,12 +1120,14 @@ public final class HorizontalTabsComponent: Component {
                 transition.setBounds(view: self.scrollView, bounds: scrollViewBounds)
             }
             
-            self.scrollView.layer.cornerRadius = lensSize.height * 0.5
-            self.selectedScrollView.layer.cornerRadius = lensSize.height * 0.5
+            let appearance = component.theme.exteraAppearance ?? ExteraGlobalAppearance.current
+            let radius = appearance.controlRadius(lensSize.height * 0.5, height: lensSize.height)
+            self.scrollView.layer.cornerRadius = radius
+            self.selectedScrollView.layer.cornerRadius = radius
             
             transition.setFrame(view: self.lensView, frame: CGRect(origin: CGPoint(x: lensInset, y: lensInset), size: lensSize))
             self.lensView.clipsToBounds = true
-            self.lensView.layer.cornerRadius = lensSize.height * 0.5
+            self.lensView.layer.cornerRadius = radius
             self.ignoreScrolling = false
             
             self.updateScrolling(transition: transition)
