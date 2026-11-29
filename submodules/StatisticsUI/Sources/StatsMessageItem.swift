@@ -674,7 +674,7 @@ final class StatsMessageItemNode: ListViewItemNode, ItemListItemNode {
                                     totalCount: 1,
                                     unseenCount: 1
                                 ),
-                                progress: nil
+                                cornerFraction: strongSelf.avatarNode?.storyOutlineCornerFraction
                             )),
                             environment: {},
                             containerSize: indicatorSize

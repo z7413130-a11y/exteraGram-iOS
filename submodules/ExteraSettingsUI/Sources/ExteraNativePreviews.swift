@@ -61,9 +61,16 @@ final class ExteraAvatarPreviewView: UIView {
         let strings = ExteraStrings(languageCode: data.strings.baseLanguageCode)
         let names = [strings.text("Mira", "Мира"), strings.text("Alex", "Алекс"), strings.text("Forum", "Форум")]
         for (index, avatar) in self.avatars.enumerated() {
-            let clipStyle: AvatarNodeClipStyle = index == 2 && !uniform ? .roundedRect : .customRadius(rounding)
+            let clipStyle: AvatarNodeClipStyle = index == 2 && !uniform ? .roundedRect : (rounding == 0.5 ? .round : .customRadius(rounding))
             avatar.setPeer(context: context, theme: data.theme, peer: previewPeer(names[index], index: index),
                 clipStyle: clipStyle, displayDimensions: CGSize(width: 52, height: 52))
+            avatar.setStoryStats(
+                storyStats: AvatarNode.StoryStats(totalCount: index == 1 ? 3 : 1, unseenCount: index == 2 ? 0 : 1,
+                    hasUnseenCloseFriendsItems: false, hasLiveItems: false),
+                presentationParams: AvatarNode.StoryPresentationParams(colors: AvatarNode.Colors(theme: data.theme),
+                    lineWidth: 2, inactiveLineWidth: 1),
+                transition: .immediate
+            )
             avatar.view.superview?.accessibilityLabel = names[index]
         }
     }

@@ -427,6 +427,7 @@ public final class AvatarStoryIndicatorComponent: Component {
     public let counters: Counters?
     public let progress: Progress?
     public let isRoundedRect: Bool
+    public let cornerFraction: CGFloat?
     
     public init(
         hasUnseen: Bool,
@@ -437,7 +438,8 @@ public final class AvatarStoryIndicatorComponent: Component {
         inactiveLineWidth: CGFloat,
         counters: Counters?,
         progress: Progress? = nil,
-        isRoundedRect: Bool = false
+        isRoundedRect: Bool = false,
+        cornerFraction: CGFloat? = nil
     ) {
         self.hasUnseen = hasUnseen
         self.hasUnseenCloseFriendsItems = hasUnseenCloseFriendsItems
@@ -448,6 +450,7 @@ public final class AvatarStoryIndicatorComponent: Component {
         self.counters = counters
         self.progress = progress
         self.isRoundedRect = isRoundedRect
+        self.cornerFraction = cornerFraction
     }
     
     public static func ==(lhs: AvatarStoryIndicatorComponent, rhs: AvatarStoryIndicatorComponent) -> Bool {
@@ -475,7 +478,7 @@ public final class AvatarStoryIndicatorComponent: Component {
         if lhs.progress != rhs.progress {
             return false
         }
-        if lhs.isRoundedRect != rhs.isRoundedRect {
+        if lhs.isRoundedRect != rhs.isRoundedRect || lhs.cornerFraction != rhs.cornerFraction {
             return false
         }
         return true
@@ -490,6 +493,8 @@ public final class AvatarStoryIndicatorComponent: Component {
         private struct Params: Equatable {
             var size: CGSize
             var lineWidth: CGFloat
+            var radius: CGFloat
+            var fraction: CGFloat?
             var value: Value
         }
         private var currentParams: Params?
@@ -547,6 +552,28 @@ public final class AvatarStoryIndicatorComponent: Component {
                 return
             }
             
+            if let fraction = params.fraction {
+                self.indefiniteReplicatorLayer.removeFromSuperlayer()
+                if self.uploadProgressLayer.superlayer == nil {
+                    self.addSublayer(self.uploadProgressLayer)
+                }
+                let bounds = CGRect(origin: .zero, size: params.size)
+                    .insetBy(dx: (params.size.width - 2 * params.radius) / 2, dy: (params.size.height - 2 * params.radius) / 2)
+                self.uploadProgressLayer.path = StoryAvatarOutline.path(in: bounds, cornerFraction: fraction)
+                self.uploadProgressLayer.opacity = 1
+                let progress: CGFloat?
+                switch params.value {
+                case let .progress(value): progress = CGFloat(value)
+                case .indefinite: progress = nil
+                }
+                StoryAvatarOutline.updateProgress(layer: self.uploadProgressLayer,
+                    perimeter: StoryAvatarOutline.perimeter(in: bounds, cornerFraction: fraction),
+                    progress: progress)
+                return
+            }
+            self.uploadProgressLayer.removeAnimation(forKey: "outlineLoading")
+            self.uploadProgressLayer.lineDashPattern = nil
+
             switch params.value {
             case let .progress(progress):
                 if self.indefiniteReplicatorLayer.superlayer != nil {
@@ -566,7 +593,7 @@ public final class AvatarStoryIndicatorComponent: Component {
                     self.uploadProgressLayer.add(rotationAnimation, forKey: "rotation")
                 }
             case .indefinite:
-                if self.uploadProgressLayer.superlayer == nil {
+                if self.uploadProgressLayer.superlayer != nil {
                     self.uploadProgressLayer.removeFromSuperlayer()
                 }
                 if self.indefiniteReplicatorLayer.superlayer == nil {
@@ -598,14 +625,20 @@ public final class AvatarStoryIndicatorComponent: Component {
             }
         }
         
-        func update(size: CGSize, radius: CGFloat, isRoundedRect: Bool, lineWidth: CGFloat, value: Value, transition: ComponentTransition) {
+        func update(size: CGSize, radius: CGFloat, cornerFraction: CGFloat?, lineWidth: CGFloat, value: Value, transition: ComponentTransition) {
             let params = Params(
                 size: size,
                 lineWidth: lineWidth,
+                radius: radius,
+                fraction: cornerFraction,
                 value: value
             )
             if self.currentParams == params {
                 return
+            }
+            if self.currentParams?.size != size || self.currentParams?.radius != radius || self.currentParams?.fraction != cornerFraction {
+                self.uploadProgressLayer.path = nil
+                self.indefiniteDashLayer.path = nil
             }
             self.currentParams = params
             
@@ -653,6 +686,7 @@ public final class AvatarStoryIndicatorComponent: Component {
         }
         
         func update(component: AvatarStoryIndicatorComponent, availableSize: CGSize, state: EmptyComponentState, environment: Environment<Empty>, transition: ComponentTransition) -> CGSize {
+            let shapeChanged = self.component.map { $0.cornerFraction != component.cornerFraction } ?? false
             self.component = component
             self.state = state
             
@@ -677,7 +711,7 @@ public final class AvatarStoryIndicatorComponent: Component {
             
             let radius = (diameter - component.activeLineWidth) * 0.5
             
-            self.indicatorView.image = generateImage(CGSize(width: imageDiameter, height: imageDiameter), rotatedContext: { size, context in
+            let image = generateImage(CGSize(width: imageDiameter, height: imageDiameter), rotatedContext: { size, context in
                 UIGraphicsPushContext(context)
                 defer {
                     UIGraphicsPopContext()
@@ -689,6 +723,29 @@ public final class AvatarStoryIndicatorComponent: Component {
                 
                 var locations: [CGFloat] = [0.0, 1.0]
                 
+                if let cornerFraction = component.cornerFraction {
+                    let total = component.hasLiveItems ? 1 : max(1, component.counters?.totalCount ?? 1)
+                    let count = min(total, 30)
+                    let unseen = min(total, max(0, component.counters?.unseenCount ?? (component.hasUnseen ? 1 : 0)))
+                    let activeCount = component.hasLiveItems ? 1 : (unseen > 0 ? max(1, Int((Double(unseen) / Double(total) * Double(count)).rounded())) : 0)
+                    let seenCount = count - activeCount
+                    let bounds = CGRect(x: (size.width - diameter) / 2, y: (size.height - diameter) / 2, width: diameter, height: diameter)
+                    for (segments, colors, lineWidth) in [(0..<seenCount, inactiveColors, component.inactiveLineWidth), (seenCount..<count, activeColors, component.activeLineWidth)] {
+                        guard !segments.isEmpty,
+                              let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: &locations) else { continue }
+                        let centerline = bounds.insetBy(dx: component.activeLineWidth * 0.5, dy: component.activeLineWidth * 0.5)
+                        context.saveGState()
+                        context.setLineWidth(lineWidth)
+                        context.setLineJoin(.round)
+                        context.addPath(StoryAvatarOutline.segments(in: centerline, cornerFraction: cornerFraction, count: count, range: segments, gap: component.activeLineWidth * 2))
+                        context.replacePathWithStrokedPath()
+                        context.clip()
+                        context.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
+                        context.restoreGState()
+                    }
+                    return
+                }
+
                 if let counters = component.counters, !component.hasLiveItems, counters.totalCount > 1 {
                     if component.isRoundedRect {
                         let lineWidth: CGFloat = (component.hasUnseen || component.hasLiveItems) ? component.activeLineWidth : component.inactiveLineWidth
@@ -861,11 +918,18 @@ public final class AvatarStoryIndicatorComponent: Component {
                     context.drawLinearGradient(gradient, start: CGPoint(x: 0.0, y: 0.0), end: CGPoint(x: 0.0, y: size.height), options: CGGradientDrawingOptions())
                 }
             })
+            if shapeChanged, self.indicatorView.window != nil, !UIAccessibility.isReduceMotionEnabled {
+                UIView.transition(with: self.indicatorView, duration: 0.18, options: [.transitionCrossDissolve, .beginFromCurrentState, .allowUserInteraction]) {
+                    self.indicatorView.image = image
+                }
+            } else {
+                self.indicatorView.image = image
+            }
             let indicatorFrame = CGRect(origin: CGPoint(x: (availableSize.width - imageDiameter) * 0.5, y: (availableSize.height - imageDiameter) * 0.5), size: CGSize(width: imageDiameter, height: imageDiameter))
             transition.setFrame(view: self.indicatorView, frame: indicatorFrame)
             
             let progressTransition = ComponentTransition(animation: .curve(duration: 0.3, curve: .easeInOut))
-            if let progress = component.progress, !component.isRoundedRect {
+            if let progress = component.progress, !component.isRoundedRect || component.cornerFraction != nil {
                 let colorLayer: SimpleGradientLayer
                 if let current = self.colorLayer {
                     colorLayer = current
@@ -911,7 +975,7 @@ public final class AvatarStoryIndicatorComponent: Component {
                     mappedProgress = .progress(value)
                 }
                 
-                progressLayer.update(size: indicatorFrame.size, radius: radius, isRoundedRect: component.isRoundedRect, lineWidth: lineWidth, value: mappedProgress, transition: .immediate)
+                progressLayer.update(size: indicatorFrame.size, radius: radius, cornerFraction: component.cornerFraction, lineWidth: lineWidth, value: mappedProgress, transition: .immediate)
             } else {
                 progressTransition.setAlpha(view: self.indicatorView, alpha: 1.0)
                 

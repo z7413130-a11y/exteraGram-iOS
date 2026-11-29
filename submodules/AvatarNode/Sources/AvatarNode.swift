@@ -1353,21 +1353,23 @@ public final class AvatarNode: ASDisplayNode {
         displayDimensions: CGSize = CGSize(width: 60.0, height: 60.0),
         storeUnrounded: Bool = false
     ) {
-        self.contentNode.setPeer(
-            accountPeerId: accountPeerId,
-            postbox: postbox,
-            network: network,
-            contentSettings: contentSettings,
-            theme: theme,
-            peer: peer,
-            authorOfMessage: authorOfMessage,
-            overrideImage: overrideImage,
-            emptyColor: emptyColor,
-            clipStyle: clipStyle,
-            synchronousLoad: synchronousLoad,
-            displayDimensions: displayDimensions,
-            storeUnrounded: storeUnrounded
-        )
+        self.updatePeerShape(clipStyle) {
+            self.contentNode.setPeer(
+                accountPeerId: accountPeerId,
+                postbox: postbox,
+                network: network,
+                contentSettings: contentSettings,
+                theme: theme,
+                peer: peer,
+                authorOfMessage: authorOfMessage,
+                overrideImage: overrideImage,
+                emptyColor: emptyColor,
+                clipStyle: clipStyle,
+                synchronousLoad: synchronousLoad,
+                displayDimensions: displayDimensions,
+                storeUnrounded: storeUnrounded
+            )
+        }
     }
     
     public func setPeerV2(
@@ -1382,18 +1384,21 @@ public final class AvatarNode: ASDisplayNode {
         displayDimensions: CGSize = CGSize(width: 60.0, height: 60.0),
         storeUnrounded: Bool = false
     ) {
-        self.contentNode.setPeerV2(
-            context: genericContext,
-            theme: theme,
-            peer: peer,
-            authorOfMessage: authorOfMessage,
-            overrideImage: overrideImage,
-            emptyColor: emptyColor,
-            clipStyle: clipStyle,
-            synchronousLoad: synchronousLoad,
-            displayDimensions: displayDimensions,
-            storeUnrounded: storeUnrounded
-        )
+        let effectiveStyle = exteraAvatarClipStyle(clipStyle, allowOverride: overrideImage == nil)
+        self.updatePeerShape(effectiveStyle) {
+            self.contentNode.setPeerV2(
+                context: genericContext,
+                theme: theme,
+                peer: peer,
+                authorOfMessage: authorOfMessage,
+                overrideImage: overrideImage,
+                emptyColor: emptyColor,
+                clipStyle: effectiveStyle,
+                synchronousLoad: synchronousLoad,
+                displayDimensions: displayDimensions,
+                storeUnrounded: storeUnrounded
+            )
+        }
     }
     
     public func setPeer(
@@ -1410,20 +1415,23 @@ public final class AvatarNode: ASDisplayNode {
         storeUnrounded: Bool = false,
         cutoutRect: CGRect? = nil
     ) {
-        self.contentNode.setPeer(
-            context: context,
-            account: account,
-            theme: theme,
-            peer: peer,
-            authorOfMessage: authorOfMessage,
-            overrideImage: overrideImage,
-            emptyColor: emptyColor,
-            clipStyle: clipStyle,
-            synchronousLoad: synchronousLoad,
-            displayDimensions: displayDimensions,
-            storeUnrounded: storeUnrounded,
-            cutoutRect: cutoutRect
-        )
+        let effectiveStyle = exteraAvatarClipStyle(clipStyle, allowOverride: overrideImage == nil)
+        self.updatePeerShape(effectiveStyle) {
+            self.contentNode.setPeer(
+                context: context,
+                account: account,
+                theme: theme,
+                peer: peer,
+                authorOfMessage: authorOfMessage,
+                overrideImage: overrideImage,
+                emptyColor: emptyColor,
+                clipStyle: effectiveStyle,
+                synchronousLoad: synchronousLoad,
+                displayDimensions: displayDimensions,
+                storeUnrounded: storeUnrounded,
+                cutoutRect: cutoutRect
+            )
+        }
     }
     
     public func setCustomLetters(_ letters: [String], explicitColor: AvatarNodeColorOverride? = nil, icon: AvatarNodeExplicitIcon? = nil) {
@@ -1480,6 +1488,32 @@ public final class AvatarNode: ASDisplayNode {
         }
     }
     
+    public var storyOutlineCornerFraction: CGFloat? {
+        switch self.contentNode.clipStyle {
+        case let .customRadius(fraction):
+            return fraction
+        case .roundedRect:
+            return 0.25
+        default:
+            return nil
+        }
+    }
+
+    private func updatePeerShape(_ style: AvatarNodeClipStyle, apply: @escaping () -> Void) {
+        guard self.contentNode.clipStyle != style else {
+            apply()
+            return
+        }
+        if Thread.isMainThread, self.storyStats != nil, self.isNodeLoaded, self.view.window != nil, !UIAccessibility.isReduceMotionEnabled {
+            UIView.transition(with: self.contentNode.view, duration: 0.18, options: [.transitionCrossDissolve, .beginFromCurrentState, .allowUserInteraction], animations: apply)
+        } else {
+            apply()
+        }
+        if self.storyStats != nil {
+            Queue.mainQueue().async { [weak self] in self?.updateStoryIndicator(transition: .immediate) }
+        }
+    }
+
     private func updateStoryIndicator(transition: ComponentTransition) {
         if !self.isNodeLoaded {
             return
@@ -1495,6 +1529,7 @@ public final class AvatarNode: ASDisplayNode {
                 
         if let storyStats = self.storyStats {
             let activeLineWidth = storyPresentationParams.lineWidth
+            guard size.width > activeLineWidth * 4, size.height > activeLineWidth * 4 else { return }
             let inactiveLineWidth = storyPresentationParams.inactiveLineWidth
             let indicatorSize = CGSize(width: size.width - activeLineWidth * 4.0, height: size.height - activeLineWidth * 4.0)
             let avatarScale = (size.width - activeLineWidth * 4.0) / size.width
@@ -1532,7 +1567,8 @@ public final class AvatarNode: ASDisplayNode {
                         unseenCount: storyStats.unseenCount
                     ),
                     progress: mappedProgress,
-                    isRoundedRect: self.contentNode.clipStyle == .roundedRect || storyPresentationParams.forceRoundedRect
+                    isRoundedRect: storyPresentationParams.forceRoundedRect,
+                    cornerFraction: self.storyOutlineCornerFraction ?? (storyPresentationParams.forceRoundedRect ? 0.27 : nil)
                 )),
                 environment: {},
                 containerSize: indicatorSize

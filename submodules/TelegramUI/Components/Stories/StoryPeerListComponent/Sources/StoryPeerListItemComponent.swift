@@ -9,6 +9,7 @@ import TelegramCore
 import SwiftSignalKit
 import TelegramPresentationData
 import AvatarNode
+import AvatarStoryIndicatorComponent
 import ContextUI
 import AsyncDisplayKit
 import StoryContainerScreen
@@ -136,6 +137,23 @@ private func calculateMergingCircleShape(center: CGPoint, leftCenter: CGPoint?, 
     return path
 }
 
+private func calculateCustomStoryShape(center: CGPoint, neighbors: [CGPoint], radius: CGFloat, fraction: CGFloat, total: Int, unseen: Int, isSeen: Bool, segmentFraction: CGFloat, rotationFraction: CGFloat) -> CGPath {
+    let clampedTotal = max(1, total)
+    let count = min(30, clampedTotal)
+    let active = unseen == 0 ? 0 : max(1, Int((Double(min(clampedTotal, unseen)) / Double(clampedTotal) * Double(count)).rounded()))
+    let cutoff = count - active
+    let bounds = CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
+    var path = StoryAvatarOutline.segments(in: bounds, cornerFraction: fraction, count: count,
+        range: isSeen ? 0..<cutoff : cutoff..<count, gap: 4 * segmentFraction, rotation: (rotationFraction - 1) * 0.25)
+    if #available(iOS 16.0, *) {
+        for neighbor in neighbors {
+            let mask = bounds.offsetBy(dx: neighbor.x - center.x, dy: neighbor.y - center.y)
+            path = path.lineSubtracting(StoryAvatarOutline.path(in: mask, cornerFraction: fraction))
+        }
+    }
+    return path
+}
+
 private final class StoryProgressLayer: HierarchyTrackingLayer {
     enum Value: Equatable {
         case indefinite
@@ -146,6 +164,7 @@ private final class StoryProgressLayer: HierarchyTrackingLayer {
         var size: CGSize
         var lineWidth: CGFloat
         var radius: CGFloat
+        var cornerFraction: CGFloat?
         var value: Value
     }
     private var currentParams: Params?
@@ -203,6 +222,28 @@ private final class StoryProgressLayer: HierarchyTrackingLayer {
             return
         }
         
+        if let fraction = params.cornerFraction {
+            self.indefiniteReplicatorLayer.removeFromSuperlayer()
+            if self.uploadProgressLayer.superlayer == nil {
+                self.addSublayer(self.uploadProgressLayer)
+            }
+            let bounds = CGRect(origin: .zero, size: params.size)
+                .insetBy(dx: (params.size.width - 2 * params.radius) / 2, dy: (params.size.height - 2 * params.radius) / 2)
+            self.uploadProgressLayer.path = StoryAvatarOutline.path(in: bounds, cornerFraction: fraction)
+            self.uploadProgressLayer.opacity = 1
+            let progress: CGFloat?
+            switch params.value {
+            case let .progress(value): progress = CGFloat(value)
+            case .indefinite: progress = nil
+            }
+            StoryAvatarOutline.updateProgress(layer: self.uploadProgressLayer,
+                perimeter: StoryAvatarOutline.perimeter(in: bounds, cornerFraction: fraction),
+                progress: progress)
+            return
+        }
+        self.uploadProgressLayer.removeAnimation(forKey: "outlineLoading")
+        self.uploadProgressLayer.lineDashPattern = nil
+
         switch params.value {
         case let .progress(progress):
             var animateIn = false
@@ -278,17 +319,18 @@ private final class StoryProgressLayer: HierarchyTrackingLayer {
         }
     }
     
-    func update(size: CGSize, lineWidth: CGFloat, radius: CGFloat, value: Value, transition: ComponentTransition) {
+    func update(size: CGSize, lineWidth: CGFloat, radius: CGFloat, cornerFraction: CGFloat?, value: Value, transition: ComponentTransition) {
         let params = Params(
             size: size,
             lineWidth: lineWidth,
             radius: radius,
+            cornerFraction: cornerFraction,
             value: value
         )
         if self.currentParams == params {
             return
         }
-        if self.currentParams?.radius != params.radius {
+        if self.currentParams?.radius != params.radius || self.currentParams?.size != params.size || self.currentParams?.cornerFraction != params.cornerFraction {
             self.uploadProgressLayer.path = nil
             self.indefiniteDashLayer.path = nil
         }
@@ -521,6 +563,7 @@ public final class StoryPeerListItemComponent: Component {
         private let indicatorColorSeenLayer: SimpleGradientLayer
         private let indicatorColorUnseenLayer: SimpleGradientLayer
         private var progressLayer: StoryProgressLayer?
+        private var displayedStoryCornerFraction: CGFloat?
         private let indicatorShapeSeenLayer: SimpleShapeLayer
         private let indicatorShapeUnseenLayer: SimpleShapeLayer
         private let title = ComponentView<Empty>()
@@ -759,6 +802,23 @@ public final class StoryPeerListItemComponent: Component {
                 peer: component.peer
             )
             avatarNode.updateSize(size: avatarSize)
+            let storyCornerFraction = avatarNode.storyOutlineCornerFraction
+            if self.displayedStoryCornerFraction != storyCornerFraction, self.window != nil, !UIAccessibility.isReduceMotionEnabled {
+                for layer in [self.indicatorColorSeenLayer, self.indicatorColorUnseenLayer] {
+                    let animation = CATransition()
+                    animation.type = .fade
+                    animation.duration = 0.18
+                    layer.add(animation, forKey: "storyOutlineChange")
+                }
+            }
+            self.displayedStoryCornerFraction = storyCornerFraction
+            if let storyCornerFraction {
+                self.avatarBackgroundView.image = nil
+                self.avatarBackgroundView.backgroundColor = self.avatarBackgroundView.tintColor
+                self.avatarBackgroundView.layer.cornerRadius = self.avatarBackgroundView.bounds.width * storyCornerFraction
+            } else {
+                self.avatarBackgroundView.backgroundColor = .clear
+            }
             
             transition.setPosition(view: self.avatarContent, position: CGPoint(x: avatarFrame.midX, y: avatarFrame.midY))
             transition.setBounds(view: self.avatarContent, bounds: CGRect(origin: CGPoint(), size: avatarFrame.size))
@@ -955,15 +1015,20 @@ public final class StoryPeerListItemComponent: Component {
             var mappedLeftCenter: CGPoint?
             var mappedRightCenter: CGPoint?
             
-            if let leftNeighborDistance = component.leftNeighborDistance {
+            if effectiveScale > 0, let leftNeighborDistance = component.leftNeighborDistance {
                 mappedLeftCenter = CGPoint(x: indicatorCenter.x - leftNeighborDistance.x * (1.0 / effectiveScale), y: indicatorCenter.y + leftNeighborDistance.y * (1.0 / effectiveScale))
             }
-            if let rightNeighborDistance = component.rightNeighborDistance {
+            if effectiveScale > 0, let rightNeighborDistance = component.rightNeighborDistance {
                 mappedRightCenter = CGPoint(x: indicatorCenter.x + rightNeighborDistance.x * (1.0 / effectiveScale), y: indicatorCenter.y + rightNeighborDistance.y * (1.0 / effectiveScale))
             }
             
             let avatarPath = CGMutablePath()
-            avatarPath.addEllipse(in: CGRect(origin: CGPoint(), size: avatarSize).insetBy(dx: -1.0, dy: -1.0))
+            let avatarBounds = CGRect(origin: CGPoint(), size: avatarSize).insetBy(dx: -1.0, dy: -1.0)
+            if let storyCornerFraction {
+                avatarPath.addPath(StoryAvatarOutline.path(in: avatarBounds, cornerFraction: storyCornerFraction))
+            } else {
+                avatarPath.addEllipse(in: avatarBounds)
+            }
             if let avatarLiveBadgeView = self.avatarLiveBadgeView {
                 let avatarLiveBadgeFrame = avatarLiveBadgeView.frame
                 if avatarLiveBadgeFrame.height > 4.0 {
@@ -973,12 +1038,29 @@ public final class StoryPeerListItemComponent: Component {
                 let cutoutSize: CGFloat = 18.0 + UIScreenPixel * 2.0
                 avatarPath.addEllipse(in: CGRect(origin: CGPoint(x: avatarSize.width - cutoutSize + UIScreenPixel, y: avatarSize.height - 1.0 - cutoutSize + UIScreenPixel), size: CGSize(width: cutoutSize, height: cutoutSize)))
             } else if let mappedLeftCenter {
-                avatarPath.addEllipse(in: CGRect(origin: CGPoint(), size: avatarSize).insetBy(dx: -indicatorLineSeenWidth * 1.4, dy: -indicatorLineSeenWidth * 1.4).offsetBy(dx: -abs(indicatorCenter.x - mappedLeftCenter.x), dy: -abs(indicatorCenter.y - mappedLeftCenter.y)))
+                let overlap = CGRect(origin: CGPoint(), size: avatarSize).insetBy(dx: -indicatorLineSeenWidth * 1.4, dy: -indicatorLineSeenWidth * 1.4)
+                    .offsetBy(dx: -abs(indicatorCenter.x - mappedLeftCenter.x), dy: -abs(indicatorCenter.y - mappedLeftCenter.y))
+                if let storyCornerFraction {
+                    avatarPath.addPath(StoryAvatarOutline.path(in: overlap, cornerFraction: storyCornerFraction))
+                } else {
+                    avatarPath.addEllipse(in: overlap)
+                }
             }
             ComponentTransition.immediate.setShapeLayerPath(layer: self.avatarShapeLayer, path: avatarPath)
             
-            ComponentTransition.immediate.setShapeLayerPath(layer: self.indicatorShapeSeenLayer, path: calculateMergingCircleShape(center: indicatorCenter, leftCenter: mappedLeftCenter, rightCenter: mappedRightCenter, radius: indicatorRadius - indicatorLineUnseenWidth * 0.5, totalCount: component.hasLiveItems ? 1 : component.totalCount, unseenCount: component.hasLiveItems ? 1 : component.unseenCount, isSeen: true, segmentFraction: component.expandedAlphaFraction, rotationFraction: component.expandEffectFraction))
-            ComponentTransition.immediate.setShapeLayerPath(layer: self.indicatorShapeUnseenLayer, path: calculateMergingCircleShape(center: indicatorCenter, leftCenter: mappedLeftCenter, rightCenter: mappedRightCenter, radius: indicatorRadius - indicatorLineUnseenWidth * 0.5, totalCount: component.hasLiveItems ? 1 : component.totalCount, unseenCount: component.hasLiveItems ? 1 : component.unseenCount, isSeen: false, segmentFraction: component.expandedAlphaFraction, rotationFraction: component.expandEffectFraction))
+            if let fraction = storyCornerFraction {
+                let neighbors = [mappedLeftCenter, mappedRightCenter].compactMap { $0 }
+                for (isSeen, layer) in [(true, self.indicatorShapeSeenLayer), (false, self.indicatorShapeUnseenLayer)] {
+                    let path = calculateCustomStoryShape(center: indicatorCenter, neighbors: neighbors,
+                        radius: indicatorRadius - indicatorLineUnseenWidth * 0.5, fraction: fraction,
+                        total: component.hasLiveItems ? 1 : component.totalCount, unseen: component.hasLiveItems ? 1 : component.unseenCount,
+                        isSeen: isSeen, segmentFraction: component.expandedAlphaFraction, rotationFraction: component.expandEffectFraction)
+                    ComponentTransition.immediate.setShapeLayerPath(layer: layer, path: path)
+                }
+            } else {
+                ComponentTransition.immediate.setShapeLayerPath(layer: self.indicatorShapeSeenLayer, path: calculateMergingCircleShape(center: indicatorCenter, leftCenter: mappedLeftCenter, rightCenter: mappedRightCenter, radius: indicatorRadius - indicatorLineUnseenWidth * 0.5, totalCount: component.hasLiveItems ? 1 : component.totalCount, unseenCount: component.hasLiveItems ? 1 : component.unseenCount, isSeen: true, segmentFraction: component.expandedAlphaFraction, rotationFraction: component.expandEffectFraction))
+                ComponentTransition.immediate.setShapeLayerPath(layer: self.indicatorShapeUnseenLayer, path: calculateMergingCircleShape(center: indicatorCenter, leftCenter: mappedLeftCenter, rightCenter: mappedRightCenter, radius: indicatorRadius - indicatorLineUnseenWidth * 0.5, totalCount: component.hasLiveItems ? 1 : component.totalCount, unseenCount: component.hasLiveItems ? 1 : component.unseenCount, isSeen: false, segmentFraction: component.expandedAlphaFraction, rotationFraction: component.expandEffectFraction))
+            }
             
             let titleString: String
             if component.peer.id == component.context.account.peerId {
@@ -1121,9 +1203,9 @@ public final class StoryPeerListItemComponent: Component {
                     } else {
                         progressTransition = .easeInOut(duration: 0.3)
                     }
-                    progressLayer.update(size: progressFrame.size, lineWidth: indicatorLineUnseenWidth, radius: indicatorRadius - indicatorLineUnseenWidth * 0.5, value: .progress(progress), transition: progressTransition)
+                    progressLayer.update(size: progressFrame.size, lineWidth: indicatorLineUnseenWidth, radius: indicatorRadius - indicatorLineUnseenWidth * 0.5, cornerFraction: storyCornerFraction, value: .progress(progress), transition: progressTransition)
                 case .loading:
-                    progressLayer.update(size: progressFrame.size, lineWidth: indicatorLineUnseenWidth, radius: indicatorRadius - indicatorLineUnseenWidth * 0.5, value: .indefinite, transition: transition)
+                    progressLayer.update(size: progressFrame.size, lineWidth: indicatorLineUnseenWidth, radius: indicatorRadius - indicatorLineUnseenWidth * 0.5, cornerFraction: storyCornerFraction, value: .indefinite, transition: transition)
                 }
                 
                 self.indicatorShapeSeenLayer.opacity = 0.0
