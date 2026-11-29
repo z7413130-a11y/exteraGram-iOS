@@ -347,7 +347,7 @@ public final class ChatListTitleView: UIView, NavigationBarTitleView, Navigation
         return availableSize
     }
     
-    public func updateLayoutInternal(size: CGSize, transition: ContainedViewLayoutTransition) -> CGRect {
+    public func updateLayoutInternal(size: CGSize, transition: ContainedViewLayoutTransition, constrainAccessories: Bool = false) -> CGRect {
         self.validLayout = size
         
         var indicatorPadding: CGFloat = 0.0
@@ -359,11 +359,14 @@ public final class ChatListTitleView: UIView, NavigationBarTitleView, Navigation
         var maxTitleWidth = size.width - indicatorPadding
         var proxyPadding: CGFloat = 0.0
         if !self.proxyNode.isHidden {
-            maxTitleWidth -= 25.0
+            maxTitleWidth -= constrainAccessories ? 39.0 : 25.0
             proxyPadding += 39.0
         }
         if !self.lockView.isHidden {
-            maxTitleWidth -= 10.0
+            maxTitleWidth -= constrainAccessories ? max(0, 18.0 - indicatorPadding) : 10.0
+        }
+        if constrainAccessories && self.title.peerStatus != nil {
+            maxTitleWidth -= 24.0
         }
         
         let titleSize = self.titleNode.updateLayout(CGSize(width: max(1.0, maxTitleWidth), height: size.height))
@@ -456,6 +459,9 @@ public final class ChatListTitleView: UIView, NavigationBarTitleView, Navigation
         }
         
         var resultFrame = titleFrame
+        if constrainAccessories && !self.activityIndicator.isHidden {
+            resultFrame = resultFrame.union(activityIndicatorFrame)
+        }
         if !self.lockView.isHidden {
             resultFrame = resultFrame.union(lockFrame)
         }

@@ -27,6 +27,7 @@ public enum ExteraPreferences {
     public static let dividerStyle = ExteraPreference<Int>("dividerStyle", .appearance, 1)
     public static let forceSnow = ExteraPreference<Bool>("forceSnow", .appearance, false)
     public static let hideActionBarStatus = ExteraPreference<Bool>("hideActionBarStatus", .appearance, false)
+    public static let chatTitlePlacement = ExteraPreference<ExteraChatTitlePlacement?>("ios.chatTitlePlacement", .appearance, nil)
     public static let centerTitle = ExteraPreference<Bool>("centerTitle", .appearance, false)
     public static let hideStories = ExteraPreference<Bool>("hideStories", .appearance, false)
     public static let hideFloatingButton = ExteraPreference<Bool>("hideFloatingButton", .appearance, false)
@@ -237,6 +238,7 @@ public enum ExteraPreferences {
         forceSnow.definition,
         hideActionBarStatus.definition,
         centerTitle.definition,
+        chatTitlePlacement.definition,
         hideStories.definition,
         hideFloatingButton.definition,
         hideDialogsSearchBar.definition,

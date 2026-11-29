@@ -254,6 +254,14 @@ open class ItemListController: ViewController, KeyShortcutResponder, Presentable
     
     public var willScrollToTop: (() -> Void)?
     
+    public var reorderingRequiresLongPress = false {
+        didSet {
+            if self.isNodeLoaded {
+                self.controllerNode.listNode.reorderingRequiresLongPress = self.reorderingRequiresLongPress
+            }
+        }
+    }
+
     public func setReorderEntry<T: ItemListNodeEntry>(_ f: @escaping (Int, Int, [T]) -> Signal<Bool, NoError>) {
         self.reorderEntry = { a, b, list in
             return f(a, b, list.map { $0 as! T })
@@ -622,6 +630,7 @@ open class ItemListController: ViewController, KeyShortcutResponder, Presentable
         displayNode.contentScrollingEnded = self.contentScrollingEnded
         displayNode.searchActivated = self.searchActivated
         displayNode.reorderEntry = self.reorderEntry
+        displayNode.listNode.reorderingRequiresLongPress = self.reorderingRequiresLongPress
         displayNode.reorderCompleted = self.reorderCompleted
         displayNode.afterTransactionCompleted = self.afterTransactionCompleted
         displayNode.listNode.experimentalSnapScrollToItem = self.experimentalSnapScrollToItem

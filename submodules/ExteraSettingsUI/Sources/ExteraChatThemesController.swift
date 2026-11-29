@@ -24,7 +24,7 @@ public func exteraChatThemesController(context: AccountContext, peerId: Int64? =
         let strings = ExteraStrings(languageCode: presentation.strings.baseLanguageCode)
         let data = ItemListPresentationData(presentation)
         let theme = key.map { store.value(for: ExteraPreferences.localChatThemes)[$0] ?? .inherited } ?? sample
-        let rows = [SettingsRow(stableId: -1, section: 0, title: "", kind: .preview(.chatTheme(theme)))] +
+        let rows = [SettingsRow(stableId: -1, section: 0, title: "", kind: .preview(.chatTheme(theme)), previewAccount: ExteraPreviewAccount(context: context))] +
             ExteraChatTheme.allCases.map { choice in
                 SettingsRow(stableId: choice.rawValue, section: 1, title: choice.title(strings), kind: .language(theme == choice))
             } +

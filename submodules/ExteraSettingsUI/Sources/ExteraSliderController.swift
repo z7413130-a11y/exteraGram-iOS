@@ -31,7 +31,7 @@ private struct SliderRow: Equatable {
 }
 
 private enum SliderEntry: ItemListNodeEntry {
-    case preview(ExteraLivePreview)
+    case preview(ExteraLivePreview, ExteraPreviewAccount)
     case slider(SliderRow)
 
     var section: ItemListSectionId { 0 }
@@ -46,7 +46,7 @@ private enum SliderEntry: ItemListNodeEntry {
 
     func item(presentationData: ItemListPresentationData, arguments: Any) -> ListViewItem {
         switch self {
-        case let .preview(snapshot): return ExteraAppearancePreviewItem(preview: snapshot, presentationData: presentationData)
+        case let .preview(snapshot, account): return ExteraAppearancePreviewItem(preview: snapshot, presentationData: presentationData, account: account)
         case let .slider(row): return row.item(presentationData: presentationData, arguments: arguments)
         }
     }
@@ -112,7 +112,7 @@ func exteraSliderController(context: AccountContext, title: String, preference: 
         let strings = ExteraStrings(languageCode: presentation.strings.baseLanguageCode)
         var rows: [SliderEntry] = [.slider(row)]
         if let snapshot = preview.preview(store: store, strings: strings) {
-            rows.insert(.preview(snapshot), at: 0)
+            rows.insert(.preview(snapshot, ExteraPreviewAccount(context: context)), at: 0)
         }
         return (ItemListControllerState(presentationData: data, title: .text(title),
             leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentation.strings.Common_Back)),

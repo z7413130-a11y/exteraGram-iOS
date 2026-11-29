@@ -18,15 +18,17 @@ final class ChatListTitleComponent: Component {
     let theme: PresentationTheme
     let strings: PresentationStrings
     let title: NetworkStatusTitle
+    let preferLeading: Bool
     let sideContentFraction: CGFloat
     let openStatusSetup: (UIView) -> Void
     let toggleIsLocked: () -> Void
 
-    init(context: AccountContext, theme: PresentationTheme, strings: PresentationStrings, title: NetworkStatusTitle, sideContentFraction: CGFloat, openStatusSetup: @escaping (UIView) -> Void, toggleIsLocked: @escaping () -> Void) {
+    init(context: AccountContext, theme: PresentationTheme, strings: PresentationStrings, title: NetworkStatusTitle, preferLeading: Bool, sideContentFraction: CGFloat, openStatusSetup: @escaping (UIView) -> Void, toggleIsLocked: @escaping () -> Void) {
         self.context = context
         self.theme = theme
         self.strings = strings
         self.title = title
+        self.preferLeading = preferLeading
         self.sideContentFraction = sideContentFraction
         self.openStatusSetup = openStatusSetup
         self.toggleIsLocked = toggleIsLocked
@@ -45,7 +47,7 @@ final class ChatListTitleComponent: Component {
         if lhs.title != rhs.title {
             return false
         }
-        if lhs.sideContentFraction != rhs.sideContentFraction {
+        if lhs.sideContentFraction != rhs.sideContentFraction || lhs.preferLeading != rhs.preferLeading {
             return false
         }
         return true
@@ -64,7 +66,13 @@ final class ChatListTitleComponent: Component {
 
         func update(component: ChatListTitleComponent, availableSize: CGSize, state: EmptyComponentState, environment: Environment<NavigationBarTitleEnvironment>, transition: ComponentTransition) -> CGSize {
             self.component = component
-            let rightButtonsExtent = environment[NavigationBarTitleEnvironment.self].value.rightButtonsExtent
+            let environment = environment[NavigationBarTitleEnvironment.self].value
+            let rightButtonsExtent = environment.rightButtonsExtent
+            let bandMinX = environment.leftButtonsExtent + 4
+            let bandMaxX = availableSize.width - rightButtonsExtent - 4
+            let layoutSize = component.preferLeading
+                ? CGSize(width: max(1, bandMaxX - bandMinX), height: availableSize.height)
+                : availableSize
 
             var titleTransition = transition
             let titleView: ChatListTitleView
@@ -81,7 +89,7 @@ final class ChatListTitleComponent: Component {
             titleView.theme = component.theme
             titleView.strings = component.strings
             titleView.setTitle(component.title, animated: false)
-            let titleContentRect = titleView.updateLayoutInternal(size: availableSize, transition: transition.containedViewLayoutTransition)
+            let titleContentRect = titleView.updateLayoutInternal(size: layoutSize, transition: transition.containedViewLayoutTransition, constrainAccessories: component.preferLeading)
             let centerContentOffsetX = -max(0.0, titleContentRect.maxX - 2.0 - (availableSize.width - rightButtonsExtent))
 
             titleView.openStatusSetup = { [weak self] sourceView in
@@ -98,12 +106,14 @@ final class ChatListTitleComponent: Component {
             }
 
             let titleOffset: CGFloat
-            if component.title.activity {
+            if component.preferLeading {
+                titleOffset = bandMinX - titleContentRect.minX
+            } else if component.title.activity {
                 titleOffset = 0.0
             } else {
                 titleOffset = centerContentOffsetX * component.sideContentFraction
             }
-            titleTransition.setFrame(view: titleView, frame: CGRect(origin: CGPoint(x: titleOffset, y: 0.0), size: availableSize))
+            titleTransition.setFrame(view: titleView, frame: CGRect(origin: CGPoint(x: titleOffset, y: 0.0), size: layoutSize))
 
             return availableSize
         }

@@ -37,15 +37,16 @@ public enum ExteraSurfaceStyle: Int, CaseIterable, Codable {
 }
 
 public enum ExteraDrawerItem: String, CaseIterable, Codable {
-    case chats, newChat, contacts, calls, news, extera, settings, accounts
+    case chats, editChats, newChat, contacts, calls, news, extera, settings, accounts
 
     public var locked: Bool {
-        return self == .chats || self == .extera || self == .settings
+        return self == .chats || self == .editChats || self == .extera || self == .settings
     }
 
     public var symbol: String {
         switch self {
         case .chats: return "bubble.left.and.bubble.right"
+        case .editChats: return "list.bullet.rectangle"
         case .newChat: return "square.and.pencil"
         case .contacts: return "person.crop.circle"
         case .calls: return "phone"
@@ -59,6 +60,7 @@ public enum ExteraDrawerItem: String, CaseIterable, Codable {
     public func title(_ text: ExteraStrings) -> String {
         switch self {
         case .chats: return ExteraTab.chats.title(text)
+        case .editChats: return text.text("Edit chat list", "Редактировать список чатов")
         case .newChat: return text.text("New message", "Новое сообщение")
         case .contacts: return text.text("Contacts", "Контакты")
         case .calls: return ExteraTab.calls.title(text)
@@ -101,6 +103,10 @@ public struct ExteraInterfaceAppearance: Codable, Equatable {
         var result = self
         var seen = Set<ExteraDrawerItem>()
         result.drawerOrder = (self.drawerOrder + ExteraDrawerItem.allCases).filter { seen.insert($0).inserted }
+        if !self.drawerOrder.contains(.editChats), let chatsIndex = result.drawerOrder.firstIndex(of: .chats) {
+            result.drawerOrder.removeAll { $0 == .editChats }
+            result.drawerOrder.insert(.editChats, at: chatsIndex + 1)
+        }
         result.hiddenDrawerItems = self.hiddenDrawerItems.filter { !$0.locked }
         result.drawerWidth = min(90, max(60, self.drawerWidth))
         result.drawerOpacity = min(100, max(65, self.drawerOpacity))

@@ -72,6 +72,7 @@ public final class ChatListHeaderComponent: Component {
     public let secondaryContent: Content?
     public let secondaryTransition: CGFloat
     public let preferCenteredTitle: Bool
+    public let preferLeadingTitle: Bool
     public let storySubscriptions: EngineStorySubscriptions?
     public let storiesIncludeHidden: Bool
     public let storiesFraction: CGFloat
@@ -100,6 +101,7 @@ public final class ChatListHeaderComponent: Component {
         secondaryContent: Content?,
         secondaryTransition: CGFloat,
         preferCenteredTitle: Bool = false,
+        preferLeadingTitle: Bool = false,
         storySubscriptions: EngineStorySubscriptions?,
         storiesIncludeHidden: Bool,
         storiesFraction: CGFloat,
@@ -121,6 +123,7 @@ public final class ChatListHeaderComponent: Component {
         self.secondaryTransition = secondaryTransition
         self.context = context
         self.preferCenteredTitle = preferCenteredTitle
+        self.preferLeadingTitle = preferLeadingTitle
         self.storySubscriptions = storySubscriptions
         self.storiesIncludeHidden = storiesIncludeHidden
         self.storiesFraction = storiesFraction
@@ -153,7 +156,7 @@ public final class ChatListHeaderComponent: Component {
         if lhs.secondaryTransition != rhs.secondaryTransition {
             return false
         }
-        if lhs.preferCenteredTitle != rhs.preferCenteredTitle || lhs.storySubscriptions != rhs.storySubscriptions {
+        if lhs.preferCenteredTitle != rhs.preferCenteredTitle || lhs.preferLeadingTitle != rhs.preferLeadingTitle || lhs.storySubscriptions != rhs.storySubscriptions {
             return false
         }
         if lhs.storiesIncludeHidden != rhs.storiesIncludeHidden {
@@ -320,6 +323,7 @@ public final class ChatListHeaderComponent: Component {
                     theme: component.theme,
                     strings: component.strings,
                     title: chatListTitle,
+                    preferLeading: !isSecondary && component.preferLeadingTitle,
                     sideContentFraction: isSecondary ? 0.0 : (1.0 - component.storiesFraction),
                     openStatusSetup: component.openStatusSetup,
                     toggleIsLocked: component.toggleIsLocked
@@ -436,6 +440,7 @@ public final class ChatListHeaderComponent: Component {
                         titleHasActivity: primaryTitleHasActivity,
                         titlePeerStatus: primaryTitlePeerStatus,
                         preferCenteredTitle: component.preferCenteredTitle,
+                        preferLeadingTitle: component.preferLeadingTitle,
                         minTitleX: navigationBarView.primaryCenterContentInsets.left,
                         maxTitleX: centeredContentFrame.width - navigationBarView.primaryCenterContentInsets.right,
                         useHiddenList: component.storiesIncludeHidden,

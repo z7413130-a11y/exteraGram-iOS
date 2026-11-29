@@ -11,7 +11,7 @@ public enum ExteraPill: String, CaseIterable, Codable {
         case .proxy: return strings.text("Proxy", "Прокси")
         case .weather: return strings.text("Weather", "Погода")
         case .btc: return "BTC"
-        case .gram: return "GRAM (TON)"
+        case .gram: return "Toncoin (TON)"
         case .currency: return "USD / EUR"
         case .custom: return strings.text("Custom 1", "Своя капсула 1")
         case .custom2: return strings.text("Custom 2", "Своя капсула 2")

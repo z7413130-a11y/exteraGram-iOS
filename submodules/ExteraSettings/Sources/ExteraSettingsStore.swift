@@ -41,11 +41,12 @@ public final class ExteraSettingsStore {
     }
 
     public func value<Value>(for preference: ExteraPreference<Value>) -> Value {
-        guard let data = self.defaults.data(forKey: self.storageKey(preference.definition)),
-              let value = try? JSONDecoder().decode(Value.self, from: data) else {
-            return preference.defaultValue
-        }
-        return value
+        return self.storedValue(for: preference) ?? preference.defaultValue
+    }
+
+    func storedValue<Value>(for preference: ExteraPreference<Value>) -> Value? {
+        guard let data = self.defaults.data(forKey: self.storageKey(preference.definition)) else { return nil }
+        return try? JSONDecoder().decode(Value.self, from: data)
     }
 
     public func set<Value>(_ value: Value, for preference: ExteraPreference<Value>) {

@@ -1821,7 +1821,8 @@ final class ChatListControllerNode: ASDisplayNode, ASGestureRecognizerDelegate {
                 primaryContent: headerContent?.primaryContent,
                 secondaryContent: headerContent?.secondaryContent,
                 secondaryTransition: self.inlineStackContainerTransitionFraction,
-                preferCenteredTitle: ExteraSettingsStore.shared.value(for: ExteraPreferences.centerTitle),
+                preferCenteredTitle: self.location == .chatList(groupId: .root) && ExteraChatTitlePlacement() == .center,
+                preferLeadingTitle: self.location == .chatList(groupId: .root) && ExteraChatTitlePlacement() == .leading,
                 storySubscriptions: effectiveStorySubscriptions,
                 storiesIncludeHidden: self.location == .chatList(groupId: .archive),
                 uploadProgress: self.controller?.storyUploadProgress ?? [:],
@@ -1894,7 +1895,7 @@ final class ChatListControllerNode: ASDisplayNode, ASGestureRecognizerDelegate {
                     self.exteraSnow = snow
                 }
                 snow.frame = CGRect(origin: .zero, size: navigationBarSize)
-                snow.update(active: controller.exteraEffectsVisible, color: self.presentationData.theme.list.itemAccentColor)
+                snow.update(active: controller.exteraEffectsVisible, color: self.presentationData.theme.list.itemPrimaryTextColor)
             } else {
                 self.exteraSnow?.removeFromSuperview()
                 self.exteraSnow = nil

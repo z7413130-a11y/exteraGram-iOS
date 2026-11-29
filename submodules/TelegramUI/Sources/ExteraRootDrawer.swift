@@ -8,9 +8,16 @@ final class ExteraRootTabBarController: TabBarControllerImpl {
     private var appearance: ExteraNavigationAppearance?
     private var tabBarHiddenForDrawer = false
     private var host: ExteraRootDrawerHost?
+    private var chatTabItem: ObjectIdentifier?
+
+    private var needsFallbackLauncher: Bool {
+        guard self.appearance?.drawerMode == .drawer, let controller = self.currentController else { return false }
+        return ObjectIdentifier(controller.tabBarItem) != self.chatTabItem
+    }
 
     func configureDrawer(_ appearance: ExteraNavigationAppearance, tabRoles: [ObjectIdentifier: ExteraTab], theme: PresentationTheme, strings: ExteraStrings, onOpen: @escaping () -> Void, onClose: @escaping () -> Void) {
         self.appearance = appearance
+        self.chatTabItem = tabRoles.first(where: { $0.value == .chats })?.key
         self.configureExteraTabBar(appearance, roles: tabRoles)
         if appearance.drawerMode == .tabs {
             self.host?.detach()
@@ -23,6 +30,7 @@ final class ExteraRootTabBarController: TabBarControllerImpl {
                 host.attachEdgeGesture(to: self.view)
                 self.host = host
             }
+            host.showsFallbackLauncher = self.needsFallbackLauncher
             host.configure(appearance, theme: theme, strings: strings, onOpen: onOpen, onClose: onClose)
             self.view.bringSubviewToFront(host)
         }
@@ -37,6 +45,10 @@ final class ExteraRootTabBarController: TabBarControllerImpl {
         self.host?.updateContent(title: title, subtitle: subtitle, photo: photo, rows: rows)
     }
 
+    func presentDrawer() {
+        self.host?.setPresented(true)
+    }
+
     func dismissDrawer() {
         self.host?.setPresented(false)
     }
@@ -44,11 +56,13 @@ final class ExteraRootTabBarController: TabBarControllerImpl {
     override func containerLayoutUpdated(_ layout: ContainerViewLayout, transition: ContainedViewLayoutTransition) {
         let keyboard = (layout.inputHeight ?? 0) > 0
         var adjusted = layout
-        if self.appearance?.drawerMode == .drawer, !keyboard {
+        if self.needsFallbackLauncher, !keyboard {
             adjusted.intrinsicInsets.bottom = max(adjusted.intrinsicInsets.bottom, layout.safeInsets.bottom + 60)
         }
         super.containerLayoutUpdated(adjusted, transition: transition)
         if let host = self.host {
+            host.updateSafeArea(layout.safeInsets, statusBarHeight: layout.statusBarHeight)
+            host.showsFallbackLauncher = self.needsFallbackLauncher
             host.isHidden = keyboard
             if keyboard { host.setPresented(false, animated: false) }
             host.frame = self.view.bounds
@@ -65,6 +79,7 @@ final class ExteraRootTabBarController: TabBarControllerImpl {
 private final class ExteraRootDrawerHost: UIView, UIGestureRecognizerDelegate {
     private let scrim = UIControl()
     private let blur = UIVisualEffectView()
+    private let panel = UIView()
     private let drawer = ExteraDrawerView(frame: .zero)
     private let launcher = UIButton(type: .system)
     private var edgeGesture: UIScreenEdgePanGestureRecognizer?
@@ -78,6 +93,27 @@ private final class ExteraRootDrawerHost: UIView, UIGestureRecognizerDelegate {
     private var accountTitle = ""
     private var subtitle: String?
     private var photo: UIImage?
+    private var contentSafeArea = UIEdgeInsets.zero
+    var showsFallbackLauncher = false {
+        didSet {
+            self.launcher.isHidden = !self.showsFallbackLauncher
+            self.setNeedsLayout()
+        }
+    }
+
+    func updateSafeArea(_ insets: UIEdgeInsets, statusBarHeight: CGFloat?) {
+        var safe = insets
+        safe.top = max(safe.top, statusBarHeight ?? 0)
+        if self.contentSafeArea != safe {
+            self.contentSafeArea = safe
+            self.setNeedsLayout()
+        }
+    }
+
+    override func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        self.setNeedsLayout()
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -85,7 +121,12 @@ private final class ExteraRootDrawerHost: UIView, UIGestureRecognizerDelegate {
         self.blur.isUserInteractionEnabled = false
         self.addSubview(self.scrim)
         self.addSubview(self.launcher)
-        self.addSubview(self.drawer)
+        self.addSubview(self.panel)
+        self.panel.addSubview(self.drawer)
+        self.panel.layer.shadowColor = UIColor.black.cgColor
+        self.panel.layer.shadowOpacity = 0.24
+        self.panel.layer.shadowRadius = 18
+        self.panel.layer.shadowOffset = CGSize(width: 0, height: 5)
         self.scrim.backgroundColor = UIColor.black.withAlphaComponent(0.28)
         self.scrim.addAction(UIAction { [weak self] _ in self?.setPresented(false) }, for: .touchUpInside)
         self.launcher.setImage(UIImage(systemName: "line.3.horizontal"), for: .normal)
@@ -96,7 +137,8 @@ private final class ExteraRootDrawerHost: UIView, UIGestureRecognizerDelegate {
         self.drawer.addGestureRecognizer(closePan)
         self.blur.alpha = 0
         self.scrim.alpha = 0
-        self.drawer.isHidden = true
+        self.panel.isHidden = true
+        self.launcher.isHidden = true
     }
 
     required init?(coder: NSCoder) { return nil }
@@ -151,53 +193,58 @@ private final class ExteraRootDrawerHost: UIView, UIGestureRecognizerDelegate {
     }
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        return self.presented ? self.bounds.contains(point) : self.launcher.frame.contains(point)
+        return self.presented ? self.bounds.contains(point) : self.showsFallbackLauncher && self.launcher.frame.contains(point)
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
         self.blur.frame = self.bounds
         self.scrim.frame = self.bounds
-        let safe = self.safeAreaInsets
-        let maxWidth = min(450, max(1, self.bounds.width - 30))
-        let width = min(maxWidth, floor(self.bounds.width * CGFloat(self.appearance?.interface.drawerWidth ?? 80) / 100))
-        let x = self.rtl ? self.bounds.width - width - 5 : 5
-        self.drawer.bounds = CGRect(x: 0, y: 0, width: width, height: max(1, self.bounds.height - safe.top - safe.bottom - 12))
-        self.drawer.center = CGPoint(x: x + width / 2, y: safe.top + 6 + self.drawer.bounds.height / 2)
-        let launcherBottom: CGFloat = self.appearance?.drawerMode == .both ? 82 : 8
+        let safe = UIEdgeInsets(top: max(self.safeAreaInsets.top, self.contentSafeArea.top),
+            left: max(self.safeAreaInsets.left, self.contentSafeArea.left),
+            bottom: max(self.safeAreaInsets.bottom, self.contentSafeArea.bottom),
+            right: max(self.safeAreaInsets.right, self.contentSafeArea.right))
+        let fitted = self.bounds.inset(by: safe).insetBy(dx: 12, dy: 10)
+        let width = max(1, min(420, fitted.width, floor(fitted.width * CGFloat(self.appearance?.interface.drawerWidth ?? 80) / 100)))
+        let x = self.rtl ? fitted.maxX - width : fitted.minX
+        self.panel.bounds = CGRect(x: 0, y: 0, width: width, height: max(1, fitted.height))
+        self.panel.center = CGPoint(x: x + width / 2, y: fitted.midY)
+        self.drawer.frame = self.panel.bounds
+        self.panel.layer.shadowPath = UIBezierPath(roundedRect: self.panel.bounds, cornerRadius: CGFloat(self.appearance?.sectionRadius ?? 20)).cgPath
+        let launcherBottom: CGFloat = 8
         self.launcher.frame = CGRect(x: self.rtl ? self.bounds.width - safe.right - 56 : safe.left + 12,
             y: max(safe.top, self.bounds.height - safe.bottom - launcherBottom - 44), width: 44, height: 44)
         self.edgeGesture?.edges = self.rtl ? .right : .left
     }
 
     func setPresented(_ value: Bool, animated: Bool = true) {
-        guard self.presented != value else { return }
+        guard self.presented != value, !value || !self.isHidden else { return }
         self.presented = value
         let transition = (self.appearance?.motion ?? ExteraMotion()).forTarget(.menus)
         let motion = animated && transition.allowsMotion
-        let shift = self.drawer.bounds.width + 12
+        self.layoutIfNeeded()
+        let shift = self.panel.bounds.width + max(self.contentSafeArea.left, self.contentSafeArea.right) + 30
         let offscreen = transition.restingOffset(horizontal: self.rtl ? shift : -shift)
         if value {
             self.onOpen?()
-            self.layoutIfNeeded()
-            self.drawer.isHidden = false
-            self.drawer.transform = motion ? offscreen : .identity
-            self.drawer.alpha = motion && transition.style == .scale ? 0 : 1
+            self.panel.isHidden = false
+            self.panel.transform = motion ? offscreen : .identity
+            self.panel.alpha = motion && transition.style == .scale ? 0 : 1
         } else {
             self.onClose?()
         }
         self.accessibilityViewIsModal = value
         let updates = {
-            self.drawer.transform = value || !motion ? .identity : offscreen
-            self.drawer.alpha = value || transition.style != .scale ? 1 : 0
+            self.panel.transform = value || !motion ? .identity : offscreen
+            self.panel.alpha = value || transition.style != .scale ? 1 : 0
             self.blur.alpha = value ? 1 : 0
             self.scrim.alpha = value ? 1 : 0
             self.launcher.alpha = value ? 0 : 1
         }
         let completion: (Bool) -> Void = { [weak self] finished in
             guard let self, finished, self.presented == value else { return }
-            self.drawer.isHidden = !value
-            let target: UIView = value ? self.drawer : self.launcher
+            self.panel.isHidden = !value
+            let target: UIView? = value ? self.drawer : (self.showsFallbackLauncher ? self.launcher : nil)
             UIAccessibility.post(notification: .screenChanged, argument: target)
         }
         if motion {

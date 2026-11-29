@@ -35,10 +35,14 @@ public final class ExteraDrawerView: UIView {
 
     public override init(frame: CGRect) {
         super.init(frame: frame)
+        self.clipsToBounds = true
+        self.layer.cornerCurve = .continuous
         self.addSubview(self.material)
         self.addSubview(self.scroll)
         self.scroll.addSubview(self.list)
         self.scroll.alwaysBounceVertical = false
+        self.scroll.contentInsetAdjustmentBehavior = .never
+        self.scroll.keyboardDismissMode = .onDrag
         self.list.translatesAutoresizingMaskIntoConstraints = false
         self.list.axis = .vertical
         self.list.spacing = 10
@@ -57,15 +61,20 @@ public final class ExteraDrawerView: UIView {
         self.avatar.layer.cornerRadius = 21
         self.avatar.clipsToBounds = true
         self.avatar.contentMode = .scaleAspectFill
-        self.title.numberOfLines = 0
+        self.title.numberOfLines = 2
+        self.title.adjustsFontForContentSizeCategory = true
         self.title.font = .preferredFont(forTextStyle: .headline)
-        self.subtitle.numberOfLines = 0
+        self.subtitle.numberOfLines = 2
+        self.subtitle.adjustsFontForContentSizeCategory = true
         self.subtitle.font = .preferredFont(forTextStyle: .caption1)
         let identity = UIStackView(arrangedSubviews: [self.title, self.subtitle])
         identity.axis = .vertical
         self.close.widthAnchor.constraint(equalToConstant: 44).isActive = true
         self.close.heightAnchor.constraint(equalToConstant: 44).isActive = true
-        self.close.setImage(UIImage(systemName: "xmark"), for: .normal)
+        var closeStyle = UIButton.Configuration.tinted()
+        closeStyle.image = UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold))
+        closeStyle.cornerStyle = .capsule
+        self.close.configuration = closeStyle
         self.close.addAction(UIAction { [weak self] _ in self?.closeAction?() }, for: .touchUpInside)
         [self.avatar, identity, self.close].forEach(self.top.addArrangedSubview)
         self.list.addArrangedSubview(self.top)
@@ -91,6 +100,7 @@ public final class ExteraDrawerView: UIView {
         title: String, subtitle: String?, photo: UIImage?, closeLabel: String, sectionTitle: String, items: [ExteraDrawerRow],
         onClose: (() -> Void)?
     ) {
+        self.layer.cornerRadius = sectionRadius
         self.material.update(style: appearance.surfaceStyle, fill: fill, tint: accent,
             dark: dark, radius: sectionRadius, opacity: CGFloat(appearance.drawerOpacity) / 100)
         let geometry = geometry.normalized

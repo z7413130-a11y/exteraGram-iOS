@@ -50,12 +50,12 @@ enum ExteraAppearancePage: Int, CaseIterable {
         case .messages: return PresentationResourcesSettings.stickers
         case .pills: return PresentationResourcesSettings.dataUsage
         case .menuMaterials: return PresentationResourcesSettings.security
-        case .typography: return UIImage(systemName: "textformat")
-        case .motion: return UIImage(systemName: "waveform.path")
-        case .icons: return UIImage(systemName: "square.grid.2x2")
-        case .chatThemes: return UIImage(systemName: "paintpalette")
-        case .style: return UIImage(systemName: "square.on.square")
-        case .geometry: return UIImage(systemName: "ruler")
+        case .typography: return PresentationResourcesSettings.emoji
+        case .motion: return PresentationResourcesSettings.powerSaving
+        case .icons: return PresentationResourcesSettings.language
+        case .chatThemes: return PresentationResourcesSettings.yourColor
+        case .style: return PresentationResourcesSettings.appearance
+        case .geometry: return PresentationResourcesSettings.storageUsage
         }
     }
 
@@ -73,7 +73,7 @@ enum ExteraAppearancePage: Int, CaseIterable {
                 senderAvatars: store.value(for: ExteraPreferences.senderMiniAvatars))
         case .header:
             let title = ExteraChatListTitle(rawValue: store.value(for: ExteraPreferences.titleText)) ?? .chats
-            return .header(title: title.title(strings), centered: store.value(for: ExteraPreferences.centerTitle),
+            return .header(title: title.title(strings), centered: ExteraChatTitlePlacement(store: store) == .center,
                 status: !store.value(for: ExteraPreferences.hideActionBarStatus),
                 composeInMenu: store.value(for: ExteraPreferences.hideFloatingButton),
                 compactCompose: store.value(for: ExteraPreferences.squareFab),
@@ -83,7 +83,7 @@ enum ExteraAppearancePage: Int, CaseIterable {
                 ExteraFolderCounters(rawValue: store.value(for: ExteraPreferences.tabCounterMode)) ?? .all)
         case .navigation:
             let config = ExteraNavigationAppearance(store: store)
-            return .navigation(config.order.filter { ($0 != .calls || !config.hidesCalls) && ($0 != .news || !config.hidesNews) })
+            return .interface(config)
         case .messages:
             return .messages(scale: ExteraAppearance.stickerScale,
                 shape: ExteraStickerShape(rawValue: store.value(for: ExteraPreferences.stickerShape)) ?? .standard,

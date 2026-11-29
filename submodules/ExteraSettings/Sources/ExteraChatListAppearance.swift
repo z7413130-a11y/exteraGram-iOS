@@ -56,3 +56,23 @@ public enum ExteraHeaderBlur: Int, CaseIterable {
         }
     }
 }
+
+
+public enum ExteraChatTitlePlacement: Int, CaseIterable, Codable {
+    case center, leading
+
+    public init(store: ExteraSettingsStore = .shared) {
+        if let placement = store.value(for: ExteraPreferences.chatTitlePlacement) {
+            self = placement
+        } else {
+            self = store.storedValue(for: ExteraPreferences.centerTitle) == false ? .leading : .center
+        }
+    }
+
+    public func title(_ strings: ExteraStrings) -> String {
+        switch self {
+        case .center: return strings.text("Centered", "По центру")
+        case .leading: return strings.text("Left", "Слева")
+        }
+    }
+}

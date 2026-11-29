@@ -47,6 +47,7 @@ struct SettingsRow: ItemListNodeEntry {
         case brand(String)
         case category(ExteraSettingsCategory)
         case link(ExteraAppearancePage)
+        case reorderTab(ExteraTab, position: Int)
         case preview(ExteraLivePreview)
         case appIcon(String, Bool)
         case toggle(Bool)
@@ -60,9 +61,11 @@ struct SettingsRow: ItemListNodeEntry {
     let section: ItemListSectionId
     let title: String
     let kind: Kind
+    var previewAccount: ExteraPreviewAccount? = nil
     let interfaceStyle = ExteraSettingsStore.shared.value(for: ExteraPreferences.interfaceStyle)
 
     static func < (lhs: SettingsRow, rhs: SettingsRow) -> Bool {
+        if case let .reorderTab(_, left) = lhs.kind, case let .reorderTab(_, right) = rhs.kind { return left < right }
         return lhs.stableId < rhs.stableId
     }
 
@@ -70,8 +73,10 @@ struct SettingsRow: ItemListNodeEntry {
         let action = arguments as! (Int, Bool?) -> Void
         let style: ItemListSystemStyle = self.interfaceStyle == .classic ? .legacy : .glass
         switch self.kind {
+        case .reorderTab:
+            return ExteraTabReorderItem(title: self.title, presentationData: presentationData)
         case let .preview(preview):
-            return ExteraAppearancePreviewItem(preview: preview, presentationData: presentationData)
+            return ExteraAppearancePreviewItem(preview: preview, presentationData: presentationData, account: self.previewAccount)
         case let .appIcon(imageName, selected):
             return ItemListCheckboxItem(
                 presentationData: presentationData, systemStyle: style,
@@ -151,7 +156,6 @@ private func appearanceToggle(_ id: RowID, _ strings: ExteraStrings) -> (String,
     case .animatedEmoji: return (strings.text("Freeze large animated emoji", "Остановить анимацию крупных эмодзи"), ExteraPreferences.hideAnimatedEmoji)
     case .tail: return (strings.text("Hide message tails", "Скрыть хвостики сообщений"), ExteraPreferences.removeMessageTail)
     case .edited: return (strings.text("Show an icon for edited messages", "Показывать значок у изменённых сообщений"), ExteraPreferences.replaceEditedWithIcon)
-    case .centerTitle: return (strings.text("Keep the chat list title centered", "Центрировать заголовок списка чатов"), ExteraPreferences.centerTitle)
     case .search: return (strings.text("Hide the chat list search bar", "Скрыть строку поиска в списке чатов"), ExteraPreferences.hideDialogsSearchBar)
     case .privateReactions: return (strings.text("Hide reactions in private chats", "Скрыть реакции в личных чатах"), ExteraPreferences.hideReactionsInPrivateChats)
     case .channelReactions: return (strings.text("Hide reactions in channels", "Скрыть реакции в каналах"), ExteraPreferences.hideReactionsInChannels)
@@ -250,6 +254,13 @@ private func exteraCategoryController(context: AccountContext, category: ExteraS
             return
         }
         switch row {
+        case .centerTitle:
+            let options = ExteraChatTitlePlacement.allCases
+            settingsController?.push(exteraChoiceController(context: context,
+                title: strings.text("Chat title position", "Расположение заголовка"),
+                selectedIndex: { ExteraChatTitlePlacement(store: store).rawValue },
+                titles: options.map { $0.title(strings) }, preview: { ExteraAppearancePage.header.preview(store: store, strings: strings) },
+                select: { store.set(options[$0], for: ExteraPreferences.chatTitlePlacement) }))
         case .dividers:
             if let value { store.set(value ? 0 : 1, for: ExteraPreferences.dividerStyle) }
         case .avatarCorners:
@@ -357,7 +368,7 @@ private func exteraCategoryController(context: AccountContext, category: ExteraS
                 case .appIcons, .pills, .menuMaterials, .typography, .motion, .icons, .chatThemes, .style, .geometry: appearanceRows = []
                 }
                 let preview = appearancePage.preview(store: store, strings: strings).map {
-                    SettingsRow(stableId: -1, section: 0, title: "", kind: .preview($0))
+                    SettingsRow(stableId: -1, section: 0, title: "", kind: .preview($0), previewAccount: ExteraPreviewAccount(context: context))
                 }
                 rows = (preview.map { [$0] } ?? []) + appearanceRows.compactMap { id -> SettingsRow? in
                     if let (title, preference) = appearanceToggle(id, strings) {
@@ -370,6 +381,9 @@ private func exteraCategoryController(context: AccountContext, category: ExteraS
                         return row(id, .appearance, strings.text("Chat list avatar rounding", "Скругление аватарок в списке чатов"), .disclosure("\(Int(ExteraAppearance.avatarCornerFraction * 200))%"))
                     case .stickerSize:
                         return row(id, .appearance, strings.text("Sticker size", "Размер стикеров"), .disclosure("\(Int((ExteraAppearance.stickerScale * 100).rounded()))%"))
+                    case .centerTitle:
+                        return row(id, .appearance, strings.text("Chat title position", "Расположение заголовка"),
+                            .disclosure(ExteraChatTitlePlacement(store: store).title(strings)))
                     case .headerTitle:
                         let value = ExteraChatListTitle(rawValue: store.value(for: ExteraPreferences.titleText)) ?? .chats
                         return row(id, .appearance, appearanceChoiceTitle(id, strings), .disclosure(value.title(strings)))
@@ -511,7 +525,7 @@ private func exteraLanguageController(context: AccountContext) -> ViewController
     return ExteraSettingsListController(context: context, state: state)
 }
 
-func exteraChoiceController(context: AccountContext, title: String, selectedIndex: @escaping () -> Int?, titles: [String], preview: (() -> ExteraLivePreview)? = nil, select: @escaping (Int) -> Void) -> ViewController {
+func exteraChoiceController(context: AccountContext, title: String, selectedIndex: @escaping () -> Int?, titles: [String], preview: (() -> ExteraLivePreview?)? = nil, select: @escaping (Int) -> Void) -> ViewController {
     let action: (Int, Bool?) -> Void = { index, _ in
         if titles.indices.contains(index) { select(index) }
     }
@@ -519,8 +533,9 @@ func exteraChoiceController(context: AccountContext, title: String, selectedInde
     |> map { presentation, _ -> (ItemListControllerState, (ItemListNodeState, (Int, Bool?) -> Void)) in
         let data = ItemListPresentationData(presentation)
         let selected = selectedIndex()
-        let previewRows = preview.map { makePreview in
-            [SettingsRow(stableId: -1, section: 0, title: "", kind: .preview(makePreview()))]
+        let previewValue = preview?()
+        let previewRows = previewValue.map { value in
+            [SettingsRow(stableId: -1, section: 0, title: "", kind: .preview(value), previewAccount: ExteraPreviewAccount(context: context))]
         } ?? []
         let rows = previewRows + titles.enumerated().map { index, label in
             SettingsRow(stableId: index, section: previewRows.isEmpty ? 0 : 1, title: label, kind: .language(index == selected))

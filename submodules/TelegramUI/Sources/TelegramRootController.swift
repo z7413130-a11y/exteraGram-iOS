@@ -306,6 +306,9 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
         for (role, controller) in roleControllers {
             if let controller { tabRoles[ObjectIdentifier(controller.tabBarItem)] = role }
         }
+        (self.chatListController as? ChatListControllerImpl)?.openExteraNavigationMenu = { [weak tabBar] in
+            tabBar?.presentDrawer()
+        }
         tabBar.configureDrawer(ExteraNavigationAppearance(), tabRoles: tabRoles, theme: self.presentationData.theme, strings: strings,
             onOpen: { [weak self] in self?.openExteraDrawer() },
             onClose: { [weak self] in
@@ -374,6 +377,9 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
         tabBar.dismissDrawer()
         switch item {
         case .chats: self.openChats()
+        case .editChats:
+            self.openChats()
+            (self.chatListController as? ChatListControllerImpl)?.activateEdit()
         case .settings: self.openSettings(edit: false)
         case .extera: self.pushViewController(exteraSettingsController(context: self.context))
         case .contacts: self.openContacts()

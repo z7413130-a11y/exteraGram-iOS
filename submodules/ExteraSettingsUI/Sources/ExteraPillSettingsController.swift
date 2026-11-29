@@ -112,8 +112,8 @@ func exteraPillSettingsController(context: AccountContext) -> ViewController {
             }))
         case .sources:
             controller?.present(textAlertController(context: context, title: row.title(strings),
-                text: strings.text("Temperature data by Open-Meteo. Market rates by Coinbase. GRAM uses the TON rate, as in exteraGram Android. ≈ marks a cached value.",
-                    "Температура от Open-Meteo. Курсы от Coinbase. Для GRAM используется курс TON, как в exteraGram Android. ≈ обозначает значение из кеша."),
+                text: strings.text("Temperature data by Open-Meteo. Market rates by Coinbase. Coinbase quotes the network coin as TON. ≈ marks a cached value.",
+                    "Температура от Open-Meteo. Курсы от Coinbase. Coinbase публикует курс монеты сети под тикером TON. ≈ обозначает значение из кеша."),
                 actions: [
                     TextAlertAction(type: .genericAction, title: "Open-Meteo", action: { context.sharedContext.applicationBindings.openUrl("https://open-meteo.com/") }),
                     TextAlertAction(type: .genericAction, title: "Coinbase", action: { context.sharedContext.applicationBindings.openUrl("https://www.coinbase.com/") }),

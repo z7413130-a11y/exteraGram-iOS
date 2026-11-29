@@ -1,9 +1,17 @@
+import AppBundle
+import ComponentFlow
 import ExteraSettings
+import TabBarComponent
 import ItemListUI
 import UIKit
 
 final class ExteraInterfacePreviewView: UIView {
-    private let bar = UIView()
+    private let bar = ComponentView<Empty>()
+    private var tabItems: [ExteraTab: UITabBarItem] = [:]
+    private var selectedTab: ExteraTab = .chats
+    private var data: ItemListPresentationData?
+    private var strings = ExteraStrings(languageCode: "en")
+    private var tabs: [ExteraTab] = []
     private let barMaterial = ExteraMaterialView(frame: .zero)
     private let launcher = UIButton(type: .system)
     private let caption = UILabel()
@@ -16,7 +24,6 @@ final class ExteraInterfacePreviewView: UIView {
         self.clipsToBounds = true
         self.addSubview(self.caption)
         self.addSubview(self.barMaterial)
-        self.addSubview(self.bar)
         self.addSubview(self.launcher)
         self.addSubview(self.drawer)
         self.caption.numberOfLines = 0
@@ -32,50 +39,19 @@ final class ExteraInterfacePreviewView: UIView {
     func configure(config: ExteraNavigationAppearance, data: ItemListPresentationData, strings: ExteraStrings) {
         self.config = config
         let theme = data.theme
-        let tabs = config.order.filter { ($0 != .calls || !config.hidesCalls) && ($0 != .news || !config.hidesNews) }
-        self.caption.text = strings.text("Tap the menu or choose a tab", "Нажми на меню или выбери вкладку")
+        self.data = data
+        self.strings = strings
+        self.tabs = config.order.filter { ($0 != .calls || !config.hidesCalls) && ($0 != .news || !config.hidesNews) }
+        if !self.tabs.contains(self.selectedTab) { self.selectedTab = .chats }
         self.caption.textColor = theme.list.itemPrimaryTextColor
         self.launcher.tintColor = theme.list.itemAccentColor
         self.launcher.accessibilityLabel = strings.text("Preview side menu", "Предпросмотр бокового меню")
-        let style: ExteraSurfaceStyle = config.interface.barStyle == .glass ? .liquidGlass : config.interface.barStyle == .floating ? .classic : .telegram
-        self.barMaterial.update(style: style, fill: theme.list.itemBlocksBackgroundColor, tint: theme.list.itemAccentColor,
-            dark: theme.overallDarkAppearance, radius: CGFloat(config.interface.barRadius))
-        let items = UIStackView()
-        items.distribution = .fillEqually
-        let active = config.order.first(where: { tabs.contains($0) })
-        for tab in tabs {
-            let button = UIButton(type: .system)
-            var content = UIButton.Configuration.plain()
-            content.image = config.iconPack.image(tab) ?? UIImage(systemName: tab.symbol)
-            content.title = config.hidesLabels ? nil : tab.title(strings)
-            content.imagePlacement = .top
-            content.imagePadding = 2
-            content.baseForegroundColor = tab == active ? theme.list.itemAccentColor : theme.list.itemSecondaryTextColor
-            content.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
-                var attributes = attributes
-                attributes.font = UIFont.systemFont(ofSize: 9)
-                return attributes
-            }
-            content.titleLineBreakMode = .byWordWrapping
-            content.contentInsets = .zero
-            button.configuration = content
-            button.accessibilityLabel = tab.title(strings)
-            button.addAction(UIAction { [weak self, weak button] _ in
-                self?.caption.text = tab.title(strings)
-                for view in button?.superview?.subviews ?? [] {
-                    if let item = view as? UIButton {
-                        item.configuration?.baseForegroundColor = item === button ? theme.list.itemAccentColor : theme.list.itemSecondaryTextColor
-                    }
-                }
-            }, for: .touchUpInside)
-            items.addArrangedSubview(button)
+        self.launcher.isHidden = config.drawerMode == .tabs
+        if self.launcher.isHidden && self.shown {
+            self.shown = false
+            self.drawer.isHidden = true
         }
-        self.bar.subviews.forEach { $0.removeFromSuperview() }
-        items.frame = self.bar.bounds
-        items.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        self.bar.addSubview(items)
-        self.bar.isHidden = config.drawerMode == .drawer
-        self.barMaterial.isHidden = self.bar.isHidden
+        self.updateBar(transition: .easeInOut(duration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.2))
         self.drawer.configure(appearance: config.interface, geometry: config.geometry, sectionRadius: CGFloat(config.sectionRadius), fill: theme.list.itemBlocksBackgroundColor,
             foreground: theme.list.itemPrimaryTextColor, accent: theme.list.itemAccentColor, dark: theme.overallDarkAppearance,
             title: strings.text("Preview account", "Пример аккаунта"), subtitle: nil, photo: nil,
@@ -89,17 +65,59 @@ final class ExteraInterfacePreviewView: UIView {
         self.setNeedsLayout()
     }
 
+    private func updateBar(transition: ComponentTransition) {
+        guard let config = self.config, let data = self.data, self.bounds.width > 30 else { return }
+        let style = config.interface.barStyle
+        let inset: CGFloat = style == .floating ? 20 : 8
+        let items = self.tabs.map { tab -> TabBarComponent.Item in
+            let item: UITabBarItem
+            if let value = self.tabItems[tab] {
+                item = value
+            } else {
+                let suffix = tab.rawValue.prefix(1).uppercased() + tab.rawValue.dropFirst()
+                let icon = UIImage(bundleImageName: "Chat List/Tabs/Icon" + suffix) ?? UIImage(systemName: tab.symbol)
+                item = UITabBarItem(title: nil, image: icon?.withRenderingMode(.alwaysTemplate), selectedImage: icon?.withRenderingMode(.alwaysTemplate))
+                self.tabItems[tab] = item
+            }
+            item.title = tab.title(self.strings)
+            if tab == .chats {
+                item.badgeValue = ExteraAppearance.hidesUnreadCounters ? nil : "2"
+            }
+            return TabBarComponent.Item(content: .tabBarItem(item), imageOverride: config.iconPack.image(tab), action: { [weak self] _ in
+                guard let self else { return }
+                self.selectedTab = tab
+                self.caption.text = tab.title(self.strings)
+                self.updateBar(transition: UIAccessibility.isReduceMotionEnabled ? .immediate : .spring(duration: 0.3))
+            }, doubleTapAction: nil, contextAction: nil)
+        }
+        let size = self.bar.update(transition: transition, component: AnyComponent(TabBarComponent(
+            theme: data.theme, strings: data.strings, items: items, search: nil,
+            selectedId: self.tabItems[self.selectedTab].map { AnyHashable(ObjectIdentifier($0)) },
+            outerInsets: UIEdgeInsets(top: 0, left: inset, bottom: 8, right: inset),
+            axis: .horizontal, isCompact: config.hidesLabels,
+            horizontalCornerRadius: style == .telegram ? nil : CGFloat(config.interface.barRadius))),
+            environment: {}, containerSize: CGSize(width: self.bounds.width - inset * 2, height: 72))
+        let frame = CGRect(x: floor((self.bounds.width - size.width) / 2), y: self.bounds.height - size.height - 8, width: size.width, height: size.height)
+        if let view = self.bar.view {
+            if view.superview == nil { self.insertSubview(view, aboveSubview: self.barMaterial) }
+            transition.setFrame(view: view, frame: frame)
+            view.isHidden = config.drawerMode == .drawer
+        }
+        self.barMaterial.isHidden = style != .glass || config.drawerMode == .drawer
+        self.barMaterial.update(style: .liquidGlass, fill: data.theme.rootController.tabBar.backgroundColor,
+            tint: data.theme.list.itemAccentColor, dark: data.theme.overallDarkAppearance, radius: CGFloat(config.interface.barRadius))
+        transition.setFrame(view: self.barMaterial, frame: frame)
+        if self.caption.text == nil { self.caption.text = self.selectedTab.title(self.strings) }
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         self.launcher.frame = CGRect(x: 4, y: 0, width: 44, height: 44)
-        self.caption.frame = CGRect(x: 44, y: 49, width: max(1, self.bounds.width - 68), height: 46)
-        let inset: CGFloat = self.config?.interface.barStyle == .floating ? 16 : 3
-        let height: CGFloat = self.config?.hidesLabels == true ? 43 : 51
-        self.bar.frame = CGRect(x: inset, y: self.bounds.height - height - inset,
-            width: max(1, self.bounds.width - inset * 2), height: height)
-        self.barMaterial.frame = self.bar.frame
-        self.drawer.frame = CGRect(x: 0, y: 0, width: max(1, self.bounds.width * CGFloat(self.config?.interface.drawerWidth ?? 80) / 100),
-            height: self.bounds.height)
+        self.caption.frame = CGRect(x: 44, y: 4, width: max(1, self.bounds.width - 68), height: 42)
+        self.updateBar(transition: .immediate)
+        let width = max(1, (self.bounds.width - 12) * CGFloat(self.config?.interface.drawerWidth ?? 80) / 100)
+        self.drawer.bounds = CGRect(x: 0, y: 0, width: width, height: max(1, self.bounds.height - 12))
+        self.drawer.center = CGPoint(x: 6 + width / 2, y: self.bounds.midY)
     }
 
     private func toggleDrawer() {

@@ -1,3 +1,4 @@
+import AccountContext
 import AppBundle
 import Display
 import ExteraSettings
@@ -10,7 +11,6 @@ enum ExteraLivePreview: Equatable {
     case chatList(stories: Bool, search: Bool, dividers: Bool, counters: Bool, snow: Bool, senderAvatars: Bool)
     case header(title: String, centered: Bool, status: Bool, composeInMenu: Bool, compactCompose: Bool, blur: ExteraHeaderBlur)
     case folders(ExteraFolderIcons, ExteraFolderCounters)
-    case navigation([ExteraTab])
     case interface(ExteraNavigationAppearance)
     case menu(ExteraMenuAppearance, ExteraMenuOutline)
     case typography(ExteraTypography)
@@ -23,14 +23,23 @@ enum ExteraLivePreview: Equatable {
     var height: CGFloat {
         switch self {
         case .pills(let config): return CGFloat(config.capsuleHeight) + 28
-        case .header, .folders, .navigation: return 98
+        case .header, .folders: return 98
         case .appIcon: return 160
         case .interface: return 278
         case .menu: return 210
         case .motion: return 214
         case .chatList: return 182
-        case .avatars, .messages, .typography, .chatTheme: return 148
+        case .messages, .chatTheme: return 302
+        case .avatars, .typography: return 148
         }
+    }
+}
+
+struct ExteraPreviewAccount: Equatable {
+    let context: AccountContext
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        return lhs.context === rhs.context
     }
 }
 
@@ -39,8 +48,10 @@ final class ExteraAppearancePreviewItem: ListViewItem {
     let preview: ExteraLivePreview
     let presentationData: ItemListPresentationData
     let approximateHeight: CGFloat
+    let account: ExteraPreviewAccount?
 
-    init(preview: ExteraLivePreview, presentationData: ItemListPresentationData) {
+    init(preview: ExteraLivePreview, presentationData: ItemListPresentationData, account: ExteraPreviewAccount?) {
+        self.account = account
         self.preview = preview
         self.presentationData = presentationData
         self.approximateHeight = preview.height
@@ -157,7 +168,7 @@ private final class ExteraAppearancePreviewNode: ListViewItemNode {
                 container.frame = stack.frame
                 container.addSubview(stack)
                 container.addSubview(snowView)
-                snowView.update(active: true, color: list.itemAccentColor)
+                snowView.update(active: true, color: list.itemPrimaryTextColor)
                 newContent = container
             } else {
                 newContent = stack
@@ -210,31 +221,11 @@ private final class ExteraAppearancePreviewNode: ListViewItemNode {
             stack.spacing = 6
             newContent = stack
         case let .chatTheme(theme):
-            func color(_ rgb: UInt32) -> UIColor {
-                return UIColor(red: CGFloat((rgb >> 16) & 255) / 255, green: CGFloat((rgb >> 8) & 255) / 255, blue: CGFloat(rgb & 255) / 255, alpha: 1)
-            }
-            let palette = theme.palette(dark: item.presentationData.theme.overallDarkAppearance)
-            self.host.backgroundColor = palette.map { color($0.wallpaper) } ?? list.itemBlocksBackgroundColor
-            let incoming = label(strings.text("  A quiet day  ", "  Спокойный день  "))
-            incoming.backgroundColor = list.itemBlocksBackgroundColor
-            incoming.layer.cornerRadius = 12
-            incoming.clipsToBounds = true
-            let outgoing = UIButton(type: .system)
-            outgoing.setTitle(strings.text("  Tap to reply  ", "  Нажми для ответа  "), for: .normal)
-            outgoing.setTitleColor(palette.map { color($0.accent) } ?? list.itemAccentColor, for: .normal)
-            outgoing.backgroundColor = palette.map { color($0.outgoing) } ?? list.itemAccentColor.withAlphaComponent(0.15)
-            outgoing.layer.cornerRadius = 12
-            outgoing.addAction(UIAction { [weak outgoing] _ in
-                guard let outgoing else { return }
-                outgoing.isSelected.toggle()
-                outgoing.setTitle(outgoing.isSelected ? strings.text("  Hello!  ", "  Привет!  ") : strings.text("  Tap to reply  ", "  Нажми для ответа  "), for: .normal)
-            }, for: .touchUpInside)
-            let stack = UIStackView(arrangedSubviews: [incoming, outgoing])
-            stack.axis = .vertical
-            stack.alignment = .center
-            stack.distribution = .fillEqually
-            stack.spacing = 8
-            newContent = stack
+            guard let account = item.account else { return }
+            let preview = (self.content as? ExteraConversationPreviewView) ?? ExteraConversationPreviewView(frame: .zero)
+            preview.configure(context: account.context, appearance: theme,
+                showReaction: !ExteraSettingsStore.shared.value(for: ExteraPreferences.hideReactionsInPrivateChats))
+            newContent = preview
         case let .typography(typography):
             let title = label(strings.text("Design team", "Команда дизайна"), size: 16)
             title.font = typography.font(.systemFont(ofSize: 16, weight: .semibold), weight: .semibold)
@@ -257,39 +248,11 @@ private final class ExteraAppearancePreviewNode: ListViewItemNode {
             stack.distribution = .fillEqually
             newContent = stack
         case let .header(title, centered, status, composeInMenu, compactCompose, blur):
-            let titleLabel = label(title + (status ? "  ✦" : ""), size: 19)
-            titleLabel.textAlignment = centered ? .center : .left
-            let compose = UIImageView(image: UIImage(systemName: composeInMenu ? "ellipsis" : "square.and.pencil"))
-            compose.tintColor = list.itemAccentColor
-            compose.backgroundColor = list.itemAccentColor.withAlphaComponent(0.15)
-            compose.layer.cornerRadius = compactCompose ? 8 : 17
-            compose.contentMode = .center
-            compose.widthAnchor.constraint(equalToConstant: 34).isActive = true
-            compose.heightAnchor.constraint(equalToConstant: 34).isActive = true
-            let stack = UIStackView(arrangedSubviews: [titleLabel, compose])
-            stack.alignment = .center
-            stack.spacing = 8
-            let panel = UIView()
-            let region = self.host.bounds.insetBy(dx: 10, dy: 10)
-            let bounds = CGRect(origin: .zero, size: region.size)
-            panel.frame = bounds
-            panel.clipsToBounds = true
-            panel.layer.cornerRadius = 12
-            let gradient = CAGradientLayer()
-            gradient.colors = [list.itemAccentColor.withAlphaComponent(blur == .none ? 0 : 0.35).cgColor,
-                list.itemBlocksBackgroundColor.cgColor]
-            gradient.frame = bounds
-            panel.layer.addSublayer(gradient)
-            if (blur == .progressive || blur == .standard), !UIAccessibility.isReduceTransparencyEnabled {
-                let style: UIBlurEffect.Style = item.presentationData.theme.overallDarkAppearance ? .systemMaterialDark : .systemMaterialLight
-                let blurView = UIVisualEffectView(effect: UIBlurEffect(style: style))
-                blurView.frame = bounds
-                blurView.alpha = blur == .progressive ? 0.55 : 0.8
-                panel.addSubview(blurView)
-            }
-            stack.frame = bounds.insetBy(dx: 8, dy: 0)
-            panel.addSubview(stack)
-            newContent = panel
+            guard let account = item.account else { return }
+            let preview = (self.content as? ExteraChatHeaderPreviewView) ?? ExteraChatHeaderPreviewView(frame: .zero)
+            preview.configure(context: account.context, title: title, centered: centered, status: status,
+                composeInMenu: composeInMenu, compactCompose: compactCompose, blur: blur)
+            newContent = preview
         case let .folders(mode, counters):
             let stack = UIStackView()
             stack.distribution = .fillEqually
@@ -312,22 +275,8 @@ private final class ExteraAppearancePreviewNode: ListViewItemNode {
                 stack.addArrangedSubview(button)
             }
             newContent = stack
-        case let .navigation(tabs):
-            let stack = UIStackView(arrangedSubviews: tabs.map { kind in
-                let image = UIImageView(image: UIImage(systemName: kind.symbol))
-                image.tintColor = list.itemAccentColor
-                image.contentMode = .scaleAspectFit
-                let tab = UIStackView(arrangedSubviews: [image, label(kind.title(strings), size: 11)])
-                tab.axis = .vertical
-                tab.alignment = .center
-                tab.spacing = 5
-                return tab
-            })
-            stack.distribution = .fillEqually
-            stack.alignment = .center
-            newContent = stack
         case let .interface(config):
-            let preview = ExteraInterfacePreviewView(frame: .zero)
+            let preview = (self.content as? ExteraInterfacePreviewView) ?? ExteraInterfacePreviewView(frame: .zero)
             preview.configure(config: config, data: item.presentationData, strings: strings)
             newContent = preview
         case let .menu(config, outline):
@@ -361,26 +310,11 @@ private final class ExteraAppearancePreviewNode: ListViewItemNode {
             actions.frame = surface.frame.insetBy(dx: 12, dy: 2)
             card.addSubview(actions)
             newContent = card
-        case let .messages(scale, shape, time, tails, editedIcon, reactions):
-            let incoming = label((tails ? "◂  " : "") + strings.text("On my way!", "Уже иду!"), color: list.itemPrimaryTextColor)
-            let outgoing = label(strings.text("See you", "До встречи") + (editedIcon ? "  ✎" : "  " + strings.text("edited", "изм.")), color: list.itemAccentColor)
-            let sticker = label("🐈", size: 34 * scale)
-            sticker.backgroundColor = list.itemAccentColor.withAlphaComponent(0.12)
-            sticker.layer.cornerRadius = shape.radius(bubbleRadius: 15)
-            sticker.clipsToBounds = true
-            sticker.widthAnchor.constraint(equalToConstant: 54 * scale).isActive = true
-            let stickerRow = UIStackView(arrangedSubviews: [sticker])
-            stickerRow.spacing = 6
-            let timeLabel = label("12:35", size: 10, color: list.itemSecondaryTextColor)
-            if time == .side { stickerRow.addArrangedSubview(timeLabel) }
-            let stack = UIStackView(arrangedSubviews: [incoming, outgoing, stickerRow])
-            if reactions { stack.addArrangedSubview(label("❤️ 1", size: 12)) }
-            if time == .standard { stack.addArrangedSubview(timeLabel) }
-            stack.axis = .vertical
-            stack.alignment = .center
-            stack.spacing = 3
-            stack.distribution = .fillEqually
-            newContent = stack
+        case let .messages(_, _, _, _, _, reactions):
+            guard let account = item.account else { return }
+            let preview = (self.content as? ExteraConversationPreviewView) ?? ExteraConversationPreviewView(frame: .zero)
+            preview.configure(context: account.context, appearance: .inherited, showReaction: reactions)
+            newContent = preview
         case let .appIcon(imageName, title, credit):
             let icon = UIImageView(image: UIImage(bundleImageName: imageName))
             icon.contentMode = .scaleAspectFit

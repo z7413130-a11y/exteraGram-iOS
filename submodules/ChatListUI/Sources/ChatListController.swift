@@ -262,6 +262,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
     private let actionDisposables = DisposableSet()
     
     private var plainTitle: String = ""
+    public var openExteraNavigationMenu: (() -> Void)?
     private var exteraAccountPeer: EnginePeer?
     private(set) var exteraEffectsVisible = false
     var exteraProxyEnabled: Bool { self.primaryContext?.exteraProxyEnabled ?? false }
@@ -2989,9 +2990,18 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
             }
             var displayedTitle = primaryContext.chatListTitle
             var fallbackTitle = self.plainTitle
+            var leftButton = primaryContext.leftButton
             var rightButtons = primaryContext.rightButtons
             if case .chatList(.root) = self.location, !self.chatListDisplayNode.mainContainerNode.currentItemNode.currentState.editing {
                 let store = ExteraSettingsStore.shared
+                if self.openExteraNavigationMenu != nil, ExteraNavigationAppearance(store: store).drawerMode != .tabs,
+                   displayBackButton == false, let edit = leftButton, edit.id == AnyHashable("edit"),
+                   let image = UIImage(systemName: "line.3.horizontal", withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .medium)) {
+                    let strings = ExteraStrings(languageCode: self.presentationData.strings.baseLanguageCode)
+                    leftButton = NavigationBarComponent.Button(id: "exteraOpenMenu", content: .image(image.withRenderingMode(.alwaysTemplate)),
+                        staysInRow: true, action: { [weak self] _ in self?.openExteraNavigationMenu?() },
+                        accessibilityLabel: strings.text("Open navigation menu", "Открыть меню навигации"))
+                }
                 if let index = rightButtons.firstIndex(where: { $0.id == AnyHashable("compose") }) {
                     let compose = rightButtons[index]
                     let corner: CGFloat? = store.value(for: ExteraPreferences.squareFab) ? 9 : nil
@@ -3045,7 +3055,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
                 title: fallbackTitle,
                 titleComponent: primaryContext.chatTitleComponent.flatMap { AnyComponent<Empty>($0) },
                 chatListTitle: displayedTitle,
-                leftButton: primaryContext.leftButton,
+                leftButton: leftButton,
                 rightButtons: rightButtons,
                 backPressed: displayBackButton ? { [weak self] in
                     guard let self else {
