@@ -28,8 +28,8 @@ public enum ExteraMotionTarget: Int, CaseIterable, Codable {
         case .chatOpen: return strings.text("Opening chats", "Открытие чатов")
         case .back: return strings.text("Going back", "Возврат назад")
         case .tabs: return strings.text("Switching tabs", "Переключение вкладок")
-        case .menus: return strings.text("Opening the side menu", "Открытие бокового меню")
-        case .settings: return strings.text("Opening exteraGram settings", "Открытие настроек exteraGram")
+        case .menus: return strings.text("Menus and dialogs", "Меню и диалоги")
+        case .settings: return strings.text("Opening other screens", "Открытие других экранов")
         }
     }
 }
@@ -68,6 +68,10 @@ public struct ExteraMotion: Equatable {
         case .scale: return (CGFloat(self.duration(0.23)), 0)
         case .minimal: return (0.11, 0)
         }
+    }
+
+    public func interfaceDuration(_ base: Double) -> Double {
+        return self.allowsMotion ? self.duration(base) : min(0.10, self.duration(base))
     }
 
     public var allowsMotion: Bool { self.style != .minimal && !UIAccessibility.isReduceMotionEnabled }

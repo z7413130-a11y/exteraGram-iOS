@@ -2,6 +2,9 @@ import Foundation
 import UIKit
 import AsyncDisplayKit
 
+public var defaultAlertMotion: (() -> (speed: Double, scale: Bool))?
+public var defaultAlertSurface: ((_ isDark: Bool) -> (blur: UIBlurEffect.Style, cornerRadius: CGFloat?))?
+
 final class AlertControllerNode: ASDisplayNode {
     var existingAlertControllerNode: AlertControllerNode?
     
@@ -26,6 +29,8 @@ final class AlertControllerNode: ASDisplayNode {
     init(contentNode: AlertContentNode, theme: AlertControllerTheme, allowInputInset: Bool) {
         self.allowInputInset = allowInputInset
         
+        let dark = theme.backgroundType != .light
+        let appearance = defaultAlertSurface?(dark)
         let dimColor = UIColor(white: 0.0, alpha: 0.5)
         
         self.dimContainerView = UIView()
@@ -48,7 +53,7 @@ final class AlertControllerNode: ASDisplayNode {
         self.rightDimView.backgroundColor = dimColor
         
         self.containerNode = ASDisplayNode()
-        self.containerNode.layer.cornerRadius = 14.0
+        self.containerNode.layer.cornerRadius = appearance?.cornerRadius ?? 14.0
         self.containerNode.layer.masksToBounds = true
         
         self.backgroundNode = ASDisplayNode()
@@ -58,7 +63,7 @@ final class AlertControllerNode: ASDisplayNode {
 //            return UIVisualEffectView(effect: UIBlurEffect(style: theme.backgroundType == .light ? .light : .dark))
 //        })
         
-        self.effectView = UIVisualEffectView(effect: UIBlurEffect(style: theme.backgroundType == .light ? .light : .dark))
+        self.effectView = UIVisualEffectView(effect: UIBlurEffect(style: appearance?.blur ?? (dark ? .dark : .light)))
         
         self.contentNode = contentNode
         
@@ -106,14 +111,25 @@ final class AlertControllerNode: ASDisplayNode {
     }
     
     func updateTheme(_ theme: AlertControllerTheme) {
-        self.effectView.effect = UIBlurEffect(style: theme.backgroundType == .light ? .light : .dark)
+        let dark = theme.backgroundType != .light
+        let surface = defaultAlertSurface?(dark)
+        self.effectView.effect = UIBlurEffect(style: surface?.blur ?? (dark ? .dark : .light))
+        self.containerNode.layer.cornerRadius = surface?.cornerRadius ?? 14.0
         self.backgroundNode.backgroundColor = theme.backgroundColor
         self.contentNode.updateTheme(theme)
     }
     
     func animateIn() {
+        let motion = defaultAlertMotion?()
+        let speed = motion?.speed ?? 1
+        let scale = !UIAccessibility.isReduceMotionEnabled && (motion?.scale ?? true)
         if let previousNode = self.existingAlertControllerNode {
-            let transition =  ContainedViewLayoutTransition.animated(duration: 0.3, curve: .spring)
+            if !scale {
+                previousNode.removeFromSupernode()
+                self.existingAlertControllerNode = nil
+                return
+            }
+            let transition =  ContainedViewLayoutTransition.animated(duration: 0.3 * speed, curve: .spring)
             
             previousNode.position = previousNode.position.offsetBy(dx: -previousNode.frame.width, dy: 0.0)
             self.addSubnode(previousNode)
@@ -129,39 +145,47 @@ final class AlertControllerNode: ASDisplayNode {
             self.existingAlertControllerNode = nil
         } else {
             self.centerDimView.backgroundColor = nil
-            self.centerDimView.image = generateStretchableFilledCircleImage(radius: 16.0, color: nil, backgroundColor: UIColor(white: 0.0, alpha: 0.5))
-            self.centerDimView.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.3)
+            self.centerDimView.image = generateStretchableFilledCircleImage(radius: max(1, self.containerNode.layer.cornerRadius + 2), color: nil, backgroundColor: UIColor(white: 0.0, alpha: 0.5))
+            self.centerDimView.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.3 * speed)
             
-            self.topDimView.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.3)
-            self.bottomDimView.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.3)
-            self.leftDimView.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.3)
-            self.rightDimView.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.3)
-            self.containerNode.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.25)/*, completion: { [weak self] finished in
+            self.topDimView.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.3 * speed)
+            self.bottomDimView.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.3 * speed)
+            self.leftDimView.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.3 * speed)
+            self.rightDimView.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.3 * speed)
+            self.containerNode.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.25 * speed)/*, completion: { [weak self] finished in
                 if finished {
                     self?.centerDimView.backgroundColor = nil
                     self?.centerDimView.image = generateStretchableFilledCircleImage(radius: 16.0, color: nil, backgroundColor: UIColor(white: 0.0, alpha: 0.5))
                 }
             })*/
-            self.containerNode.layer.animateSpring(from: 0.8 as NSNumber, to: 1.0 as NSNumber, keyPath: "transform.scale", duration: 0.5, initialVelocity: 0.0, removeOnCompletion: true, additive: false, completion: nil)
-            self.dimContainerView.layer.animateSpring(from: 0.8 as NSNumber, to: 1.0 as NSNumber, keyPath: "transform.scale", duration: 0.5, initialVelocity: 0.0, removeOnCompletion: true, additive: false, completion: nil)
+            if scale {
+                self.containerNode.layer.animateSpring(from: 0.8 as NSNumber, to: 1.0 as NSNumber, keyPath: "transform.scale", duration: 0.5 * speed, initialVelocity: 0.0, removeOnCompletion: true, additive: false, completion: nil)
+                self.dimContainerView.layer.animateSpring(from: 0.8 as NSNumber, to: 1.0 as NSNumber, keyPath: "transform.scale", duration: 0.5 * speed, initialVelocity: 0.0, removeOnCompletion: true, additive: false, completion: nil)
+            }
         }
     }
     
     func animateOut(completion: @escaping () -> Void) {
+        let motion = defaultAlertMotion?()
+        let speed = motion?.speed ?? 1
+        let scale = !UIAccessibility.isReduceMotionEnabled && (motion?.scale ?? true)
         self.containerNode.layer.removeAllAnimations()
         //self.centerDimView.backgroundColor = UIColor(white: 0.0, alpha: 0.5)
         //self.centerDimView.image = nil
         
-        self.centerDimView.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.3, removeOnCompletion: false)
-        self.topDimView.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.3, removeOnCompletion: false)
-        self.bottomDimView.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.3, removeOnCompletion: false)
-        self.leftDimView.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.3, removeOnCompletion: false)
-        self.rightDimView.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.3, removeOnCompletion: false)
-        self.containerNode.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.3, removeOnCompletion: false)
-        self.containerNode.layer.animateScale(from: 1.0, to: 0.8, duration: 0.4, removeOnCompletion: false, completion: { _ in
+        self.centerDimView.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.3 * speed, removeOnCompletion: false)
+        self.topDimView.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.3 * speed, removeOnCompletion: false)
+        self.bottomDimView.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.3 * speed, removeOnCompletion: false)
+        self.leftDimView.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.3 * speed, removeOnCompletion: false)
+        self.rightDimView.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.3 * speed, removeOnCompletion: false)
+        self.containerNode.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.3 * speed, removeOnCompletion: false, completion: { _ in
+            if !scale { completion() }
+        })
+        guard scale else { return }
+        self.containerNode.layer.animateScale(from: 1.0, to: 0.8, duration: 0.4 * speed, removeOnCompletion: false, completion: { _ in
             completion()
         })
-        self.dimContainerView.layer.animateScale(from: 1.0, to: 0.8, duration: 0.4, removeOnCompletion: false)
+        self.dimContainerView.layer.animateScale(from: 1.0, to: 0.8, duration: 0.4 * speed, removeOnCompletion: false)
     }
     
     func containerLayoutUpdated(_ layout: ContainerViewLayout, transition: ContainedViewLayoutTransition) {

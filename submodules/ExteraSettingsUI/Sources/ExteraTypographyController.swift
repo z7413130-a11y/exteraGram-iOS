@@ -47,7 +47,7 @@ func exteraTypographyController(context: AccountContext) -> ViewController {
         let data = ItemListPresentationData(presentation)
         let config = store.value(for: ExteraPreferences.typography).normalized
         let rows = [
-            SettingsRow(stableId: -1, section: 0, title: "", kind: .preview(.typography(config))),
+            SettingsRow(stableId: -1, section: 0, title: "", kind: .preview(.typography(config)), previewAccount: ExteraPreviewAccount(context: context)),
             SettingsRow(stableId: 0, section: 1, title: strings.text("Typeface", "Гарнитура"), kind: .disclosure(config.typeface.title(strings))),
             SettingsRow(stableId: 1, section: 1, title: strings.text("Text size", "Размер текста"), kind: .disclosure("\(config.size)%")),
             SettingsRow(stableId: 2, section: 1, title: strings.text("Heavier text", "Повышенная насыщенность"), kind: .toggle(config.heavier)),

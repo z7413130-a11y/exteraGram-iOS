@@ -1,3 +1,4 @@
+import ExteraSettings
 import Foundation
 import UIKit
 import Display
@@ -77,7 +78,7 @@ public class ItemListDisclosureItem: ListViewItem, ItemListItem, ListItemCompone
     
     public init(
         presentationData: ItemListPresentationData,
-        systemStyle: ItemListSystemStyle = .legacy,
+        systemStyle: ItemListSystemStyle? = nil,
         icon: UIImage? = nil,
         context: AccountContext? = nil,
         iconPeer: EnginePeer? = nil,
@@ -104,7 +105,7 @@ public class ItemListDisclosureItem: ListViewItem, ItemListItem, ListItemCompone
         shimmeringIndex: Int? = nil
     ) {
         self.presentationData = presentationData
-        self.systemStyle = systemStyle
+        self.systemStyle = .forSection(style, override: systemStyle)
         self.icon = icon
         self.context = context
         self.iconPeer = iconPeer
@@ -343,6 +344,7 @@ public class ItemListDisclosureItemNode: ListViewItemNode, ItemListItemNode {
         let currentHasBadge = self.labelBadgeNode.image != nil
         
         return { [weak self] item, params, neighbors in
+            let typography = ExteraSettingsStore.shared.value(for: ExteraPreferences.typography).normalized
             var rightInset: CGFloat
             switch item.disclosureStyle {
             case .none:
@@ -413,12 +415,14 @@ public class ItemListDisclosureItemNode: ListViewItemNode, ItemListItemNode {
             let contentSize: CGSize
             var insets: UIEdgeInsets
             let separatorHeight = UIScreenPixel
-            let separatorRightInset: CGFloat = item.systemStyle == .glass ? 16.0 : 0.0
+            let geometry = ExteraSettingsStore.shared.value(for: ExteraPreferences.geometry).normalized
+            let separatorRightInset: CGFloat = (item.systemStyle == .glass ? 16.0 : 0.0) + (geometry.dividers == .segments ? 12.0 : 0.0)
+            let separatorLeadingInset: CGFloat = geometry.dividers == .segments ? 12.0 : 0.0
             
             let itemBackgroundColor: UIColor
             let itemSeparatorColor: UIColor
             
-            var leftInset = 16.0 + params.leftInset
+            var leftInset = CGFloat(geometry.insets + 4) + params.leftInset
             if item.icon != nil {
                 leftInset += item.noInsets ? 49.0 : 43.0
             } else if item.iconPeer != nil {
@@ -441,12 +445,12 @@ public class ItemListDisclosureItemNode: ListViewItemNode, ItemListItemNode {
             }
             
             let titleFont: UIFont
-            let defaultLabelFont = Font.regular(item.presentationData.fontSize.itemListBaseFontSize)
+            let defaultLabelFont = typography.font(Font.regular(item.presentationData.fontSize.itemListBaseFontSize), weight: .regular)
             switch item.titleFont {
             case .regular:
-                titleFont = Font.regular(item.presentationData.fontSize.itemListBaseFontSize)
+                titleFont = typography.font(Font.regular(item.presentationData.fontSize.itemListBaseFontSize), weight: .regular)
             case .bold:
-                titleFont = Font.medium(item.presentationData.fontSize.itemListBaseFontSize)
+                titleFont = typography.font(Font.medium(item.presentationData.fontSize.itemListBaseFontSize), weight: .medium)
             }
             
             var maxTitleWidth: CGFloat = params.width - params.rightInset - 20.0 - leftInset - additionalTextRightInset
@@ -705,7 +709,7 @@ public class ItemListDisclosureItemNode: ListViewItemNode, ItemListItemNode {
                         let bottomStripeInset: CGFloat
                         switch neighbors.bottom {
                             case .sameSection(false):
-                                bottomStripeInset = leftInset
+                                bottomStripeInset = (geometry.dividers == .line ? params.leftInset + 16 : leftInset) + separatorLeadingInset
                                 strongSelf.bottomStripeNode.isHidden = false
                             default:
                                 bottomStripeInset = 0.0
@@ -722,6 +726,14 @@ public class ItemListDisclosureItemNode: ListViewItemNode, ItemListItemNode {
                         strongSelf.bottomStripeNode.frame = CGRect(origin: CGPoint(x: bottomStripeInset, y: contentSize.height - separatorHeight), size: CGSize(width: params.width - params.rightInset - bottomStripeInset - separatorRightInset, height: separatorHeight))
                     }
                     
+                    if item.style == .plain {
+                        strongSelf.bottomStripeNode.isHidden = false
+                    }
+                    if geometry.dividers == .hidden {
+                        strongSelf.topStripeNode.isHidden = true
+                        strongSelf.bottomStripeNode.isHidden = true
+                    }
+
                     var centralContentHeight: CGFloat = titleLayout.size.height
                     switch item.labelStyle {
                     case .detailText, .multilineDetailText:

@@ -47,6 +47,18 @@ public enum ExteraFolderCounters: Int, CaseIterable {
 public enum ExteraHeaderBlur: Int, CaseIterable {
     case standard, progressive, gradient, none
 
+    public init(store: ExteraSettingsStore) {
+        if let rawValue = store.storedValue(for: ExteraPreferences.headerBlurStyle), let value = Self(rawValue: rawValue) {
+            self = value
+            return
+        }
+        switch store.value(for: ExteraPreferences.interfaceStyle) {
+        case .telegram: self = .standard
+        case .classic: self = .gradient
+        case .liquidGlass: self = .progressive
+        }
+    }
+
     public func title(_ strings: ExteraStrings) -> String {
         switch self {
         case .standard: return strings.text("Standard", "Стандартное")

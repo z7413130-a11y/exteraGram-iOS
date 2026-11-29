@@ -1,3 +1,4 @@
+import ExteraSettings
 import Foundation
 import UIKit
 import Display
@@ -126,7 +127,9 @@ public func itemListNeighborsGroupedInsets(_ neighbors: ItemListNeighbors, _ par
     case .none:
         bottomInset = UIScreenPixel + 35.0
     }
-    return UIEdgeInsets(top: topInset, left: 0.0, bottom: bottomInset, right: 0.0)
+    let spacingOffset = CGFloat(ExteraSettingsStore.shared.value(for: ExteraPreferences.geometry).normalized.spacing - ExteraGeometry().spacing)
+    return UIEdgeInsets(top: topInset > 0 ? max(UIScreenPixel, topInset + spacingOffset) : 0,
+        left: 0, bottom: bottomInset > 0 ? max(UIScreenPixel, bottomInset + spacingOffset) : 0, right: 0)
 }
 
 public func itemListHasRoundedBlockLayout(_ params: ListViewItemLayoutParams) -> Bool {

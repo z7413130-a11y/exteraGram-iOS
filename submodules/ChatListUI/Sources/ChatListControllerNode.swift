@@ -1,4 +1,5 @@
 import ExteraSettings
+import ExteraSettingsUI
 import Foundation
 import UIKit
 import AsyncDisplayKit
@@ -1796,7 +1797,7 @@ final class ChatListControllerNode: ASDisplayNode, ASGestureRecognizerDelegate {
         
         var edgeAppearance: ChatListNavigationBar.EdgeAppearance = .standard
         if case .chatList(.root) = self.location, self.isSearchDisplayControllerActive == nil {
-            let blur = ExteraHeaderBlur(rawValue: ExteraSettingsStore.shared.value(for: ExteraPreferences.headerBlurStyle)) ?? .standard
+            let blur = ExteraHeaderBlur(store: .shared)
             switch blur {
             case .standard: break
             case .progressive:

@@ -66,7 +66,7 @@ public final class ExteraPillStrip: UIView, UIScrollViewDelegate {
         self.proxyEnabled = proxyEnabled
         self.active = active
         self.selecting = selecting
-        if appearanceChanged {
+        if appearanceChanged || remoteChanged {
             self.rebuild()
         }
         if proxyChanged || appearanceChanged {
@@ -152,11 +152,14 @@ public final class ExteraPillStrip: UIView, UIScrollViewDelegate {
                     button.layer.borderColor = self.foreground.withAlphaComponent(0.18).cgColor
                 }
                 button.heightAnchor.constraint(equalToConstant: CGFloat(self.configuration.capsuleHeight)).isActive = true
-                button.addAction(UIAction { [weak self] _ in
-                    guard let self else { return }
-                    if widget.usesNetwork { self.refreshRemote() }
-                    self.selecting?(widget)
-                }, for: .touchUpInside)
+                if widget.usesNetwork && self.remoteAllowed {
+                    button.addAction(UIAction { [weak self] _ in self?.refreshRemote() }, for: .touchUpInside)
+                } else if widget == .memory || widget == .proxy {
+                    button.addAction(UIAction { [weak self] _ in self?.selecting?(widget) }, for: .touchUpInside)
+                } else {
+                    button.isUserInteractionEnabled = false
+                    button.accessibilityTraits = .staticText
+                }
                 self.buttons[widget, default: []].append(button)
                 stack.addArrangedSubview(button)
             }

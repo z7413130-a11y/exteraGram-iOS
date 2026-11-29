@@ -33,7 +33,7 @@ private enum GeometryRow: Int, CaseIterable {
 
     func title(_ strings: ExteraStrings) -> String {
         switch self {
-        case .corner: return strings.text("Side panel radius", "Скругление боковой панели")
+        case .corner: return strings.text("Section corner radius", "Скругление секций")
         case .buttons: return strings.text("Button radius", "Скругление кнопок")
         case .spacing: return strings.text("Section spacing", "Расстояние между секциями")
         case .insets: return strings.text("Side insets", "Боковые отступы")

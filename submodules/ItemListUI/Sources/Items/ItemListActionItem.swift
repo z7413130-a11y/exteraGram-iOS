@@ -1,3 +1,4 @@
+import ExteraSettings
 import Foundation
 import UIKit
 import Display
@@ -30,9 +31,9 @@ public class ItemListActionItem: ListViewItem, ItemListItem {
     let clearHighlightAutomatically: Bool
     public let tag: Any?
     
-    public init(presentationData: ItemListPresentationData, systemStyle: ItemListSystemStyle = .legacy, title: String, kind: ItemListActionKind, alignment: ItemListActionAlignment, sectionId: ItemListSectionId, style: ItemListStyle, action: @escaping () -> Void, longTapAction: (() -> Void)? = nil, clearHighlightAutomatically: Bool = true, tag: Any? = nil) {
+    public init(presentationData: ItemListPresentationData, systemStyle: ItemListSystemStyle? = nil, title: String, kind: ItemListActionKind, alignment: ItemListActionAlignment, sectionId: ItemListSectionId, style: ItemListStyle, action: @escaping () -> Void, longTapAction: (() -> Void)? = nil, clearHighlightAutomatically: Bool = true, tag: Any? = nil) {
         self.presentationData = presentationData
-        self.systemStyle = systemStyle
+        self.systemStyle = .forSection(style, override: systemStyle)
         self.title = title
         self.kind = kind
         self.alignment = alignment
@@ -156,7 +157,8 @@ public class ItemListActionItemNode: ListViewItemNode, ItemListItemNode {
         let currentItem = self.item
         
         return { [weak self] item, params, neighbors in
-            let titleFont = Font.regular(item.presentationData.fontSize.itemListBaseFontSize)
+            let typography = ExteraSettingsStore.shared.value(for: ExteraPreferences.typography).normalized
+            let titleFont = typography.font(Font.regular(item.presentationData.fontSize.itemListBaseFontSize), weight: .regular)
             
             var updatedTheme: PresentationTheme?
             

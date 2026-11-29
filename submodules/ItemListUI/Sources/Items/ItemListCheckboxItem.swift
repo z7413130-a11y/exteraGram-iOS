@@ -1,3 +1,4 @@
+import ExteraSettings
 import Foundation
 import UIKit
 import Display
@@ -45,9 +46,9 @@ public class ItemListCheckboxItem: ListViewItem, ItemListItem {
     let deleteAction: (() -> Void)?
     public let tag: Any?
     
-    public init(presentationData: ItemListPresentationData, systemStyle: ItemListSystemStyle = .legacy, icon: UIImage? = nil, iconSize: CGSize? = nil, iconPlacement: IconPlacement = .default, title: String, subtitle: String? = nil, style: ItemListCheckboxItemStyle, color: ItemListCheckboxItemColor = .accent, textColor: TextColor = .primary, checked: Bool, enabled: Bool = true, zeroSeparatorInsets: Bool, maximumNumberOfLines: Int = 1, sectionId: ItemListSectionId, action: @escaping () -> Void, deleteAction: (() -> Void)? = nil, tag: Any? = nil) {
+    public init(presentationData: ItemListPresentationData, systemStyle: ItemListSystemStyle? = nil, icon: UIImage? = nil, iconSize: CGSize? = nil, iconPlacement: IconPlacement = .default, title: String, subtitle: String? = nil, style: ItemListCheckboxItemStyle, color: ItemListCheckboxItemColor = .accent, textColor: TextColor = .primary, checked: Bool, enabled: Bool = true, zeroSeparatorInsets: Bool, maximumNumberOfLines: Int = 1, sectionId: ItemListSectionId, action: @escaping () -> Void, deleteAction: (() -> Void)? = nil, tag: Any? = nil) {
         self.presentationData = presentationData
-        self.systemStyle = systemStyle
+        self.systemStyle = .forSection(.blocks, override: systemStyle)
         self.icon = icon
         self.iconSize = iconSize
         self.iconPlacement = iconPlacement
@@ -200,6 +201,7 @@ public class ItemListCheckboxItemNode: ItemListRevealOptionsItemNode {
         let currentItem = self.item
         
         return { [weak self] item, params, neighbors in
+            let typography = ExteraSettingsStore.shared.value(for: ExteraPreferences.typography).normalized
             var leftInset: CGFloat = params.leftInset
             
             switch item.style {
@@ -224,7 +226,7 @@ public class ItemListCheckboxItemNode: ItemListRevealOptionsItemNode {
             let checkInset: CGFloat = item.maximumNumberOfLines != 1 && item.style == .right ? 44.0 : 28.0
             let trailingInset = checkInset + max(0.0, params.rightInset - params.leftInset)
             
-            let titleFont = Font.regular(item.presentationData.fontSize.itemListBaseFontSize)
+            let titleFont = typography.font(Font.regular(item.presentationData.fontSize.itemListBaseFontSize), weight: .regular)
             let subtitleFont = Font.regular(floor(item.presentationData.fontSize.itemListBaseFontSize * 15.0 / 17.0))
             
             var titleColor: UIColor

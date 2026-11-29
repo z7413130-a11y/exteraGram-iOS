@@ -161,7 +161,7 @@ private func appearanceToggle(_ id: RowID, _ strings: ExteraStrings) -> (String,
     case .channelReactions: return (strings.text("Hide reactions in channels", "Скрыть реакции в каналах"), ExteraPreferences.hideReactionsInChannels)
     case .groupReactions: return (strings.text("Hide reactions in groups", "Скрыть реакции в группах"), ExteraPreferences.hideReactionsInGroups)
     case .uniformAvatar: return (strings.text("Use the same radius for forums", "Одинаковое скругление для форумов"), ExteraPreferences.singleCornerRadius)
-    case .gooeyAvatar: return (strings.text("Animate avatar previews", "Анимировать предпросмотр аватарок"), ExteraPreferences.gooeyAvatarAnimation)
+    case .gooeyAvatar: return (strings.text("Animate avatars on press", "Анимировать аватарки при нажатии"), ExteraPreferences.gooeyAvatarAnimation)
     case .forceSnow: return (strings.text("Falling snow", "Падающий снег"), ExteraPreferences.forceSnow)
     case .headerStatus: return (strings.text("Hide Premium and emoji status in the header", "Скрыть Premium и эмодзи-статус в верхней панели"), ExteraPreferences.hideActionBarStatus)
     case .hiddenAllChats: return (strings.text("Hide the All Chats folder when inactive", "Скрывать папку «Все чаты», когда она не выбрана"), ExteraPreferences.hideAllChats)
@@ -264,7 +264,7 @@ private func exteraCategoryController(context: AccountContext, category: ExteraS
         case .dividers:
             if let value { store.set(value ? 0 : 1, for: ExteraPreferences.dividerStyle) }
         case .avatarCorners:
-            settingsController?.push(exteraSliderController(context: context, title: strings.text("Chat list avatar rounding", "Скругление аватарок в списке чатов"),
+            settingsController?.push(exteraSliderController(context: context, title: strings.text("Avatar rounding", "Скругление аватарок"),
                 preference: ExteraPreferences.avatarCorners, limits: 0...28, rangeLabels: ("0%", "100%"), preview: .avatars))
         case .stickerSize:
             settingsController?.push(exteraSliderController(context: context, title: strings.text("Sticker size", "Размер стикеров"),
@@ -378,7 +378,7 @@ private func exteraCategoryController(context: AccountContext, category: ExteraS
                     case .dividers:
                         return row(id, .appearance, strings.text("Hide chat list dividers", "Скрыть разделители списка чатов"), .toggle(ExteraAppearance.hidesDividers))
                     case .avatarCorners:
-                        return row(id, .appearance, strings.text("Chat list avatar rounding", "Скругление аватарок в списке чатов"), .disclosure("\(Int(ExteraAppearance.avatarCornerFraction * 200))%"))
+                        return row(id, .appearance, strings.text("Avatar rounding", "Скругление аватарок"), .disclosure("\(Int(ExteraAppearance.avatarCornerFraction * 200))%"))
                     case .stickerSize:
                         return row(id, .appearance, strings.text("Sticker size", "Размер стикеров"), .disclosure("\(Int((ExteraAppearance.stickerScale * 100).rounded()))%"))
                     case .centerTitle:
@@ -404,7 +404,7 @@ private func exteraCategoryController(context: AccountContext, category: ExteraS
                     case .interfaceControls:
                         return row(id, .appearance, strings.text("Bars and side menu", "Панели и боковое меню"), .disclosure(""))
                     case .headerBlur:
-                        let value = ExteraHeaderBlur(rawValue: store.value(for: ExteraPreferences.headerBlurStyle)) ?? .standard
+                        let value = ExteraHeaderBlur(store: store)
                         return row(id, .appearance, appearanceChoiceTitle(id, strings), .disclosure(value.title(strings)))
                     default: return nil
                     }

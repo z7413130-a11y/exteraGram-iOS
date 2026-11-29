@@ -12,6 +12,7 @@ swift_library(
     deps = [
         "//submodules/AsyncDisplayKit",
         "//submodules/Display",
+        "//submodules/ExteraSettings",
         "//submodules/TelegramCore",
         "//submodules/TextFormat",
         "//submodules/UrlEscaping",

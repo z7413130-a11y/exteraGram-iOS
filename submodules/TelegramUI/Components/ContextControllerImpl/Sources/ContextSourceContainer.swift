@@ -13,6 +13,7 @@ import MultilineTextComponent
 import ComponentDisplayAdapters
 import AccountContext
 import ContextUI
+import ExteraSettings
 
 // A 1x1 fully transparent image, used as layer contents purely so that the layer renders and therefore
 // takes part in touch delivery. Stretched by the layer's default `contentsGravity`, and invisible.
@@ -266,7 +267,12 @@ final class ContextSourceContainer: ASDisplayNode {
         
         func animateIn() {
             self.currentPresentationStateTransition = .animateIn
-            self.update(transition: .animated(duration: 0.5, curve: .spring))
+            let motion = ExteraMotion().forTarget(.menus)
+            var curve: ContainedViewLayoutTransitionCurve = motion.style == .telegram ? .spring : .easeInOut
+            if motion.style == .spring {
+                curve = .customSpring(damping: 127 - CGFloat(motion.springStrength) * 0.45, initialVelocity: 0)
+            }
+            self.update(transition: .animated(duration: motion.interfaceDuration(0.5), curve: curve))
         }
         
         func animateOut(result: ContextMenuActionResult, completion: @escaping () -> Void) {
@@ -280,7 +286,8 @@ final class ContextSourceContainer: ASDisplayNode {
                         self.isAnimatingOut = true
                     }
                 } else {
-                    self.update(transition: .animated(duration: 0.35, curve: .easeInOut))
+                    let motion = ExteraMotion().forTarget(.menus)
+                    self.update(transition: .animated(duration: motion.interfaceDuration(0.35), curve: .easeInOut))
                 }
             }
         }
@@ -507,7 +514,8 @@ final class ContextSourceContainer: ASDisplayNode {
     }
     
     func animateIn() {
-        self.backgroundNode.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.2)
+        let duration = ExteraMotion().forTarget(.menus).interfaceDuration(0.2)
+        self.backgroundNode.layer.animateAlpha(from: 0.0, to: 1.0, duration: duration)
         
 //        if let activeSource = self.activeSource {
 //            activeSource.animateIn()
@@ -516,24 +524,25 @@ final class ContextSourceContainer: ASDisplayNode {
             source.animateIn()
         }
         if let footerView = self.footer?.view {
-            footerView.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.2)
+            footerView.layer.animateAlpha(from: 0.0, to: 1.0, duration: duration)
         }
         if let tabSelectorView = self.tabSelector?.view {
-            tabSelectorView.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.2)
+            tabSelectorView.layer.animateAlpha(from: 0.0, to: 1.0, duration: duration)
         }
         if let closeButtonView = self.closeButton?.view {
-            closeButtonView.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.2)
+            closeButtonView.layer.animateAlpha(from: 0.0, to: 1.0, duration: duration)
         }
     }
     
     func animateOut(result: ContextMenuActionResult, completion: @escaping () -> Void) {
         let delayDismissal = self.activeSource?.closeAction != nil
-        let delay: Double = delayDismissal ? 0.2 : 0.0
-        let duration: Double = delayDismissal ? 0.35 : 0.2
+        let motion = ExteraMotion().forTarget(.menus)
+        let delay: Double = delayDismissal ? motion.interfaceDuration(0.2) : 0.0
+        let duration = motion.interfaceDuration(delayDismissal ? 0.35 : 0.2)
         
         self.backgroundNode.layer.animateAlpha(from: 1.0, to: 0.0, duration: duration, delay: delay, removeOnCompletion: false, completion: { _ in
             if delayDismissal {
-                Queue.mainQueue().after(0.55) {
+                Queue.mainQueue().async {
                     completion()
                 }
             }

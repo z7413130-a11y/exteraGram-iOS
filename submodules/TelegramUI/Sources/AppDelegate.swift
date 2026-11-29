@@ -20,7 +20,9 @@ import UndoUI
 import LegacyUI
 import PassportUI
 import SettingsUI
+import ExteraSettingsUI
 import AppBundle
+import ExteraSettings
 import UrlHandling
 import OpenSSLEncryptionProvider
 import AppLock
@@ -378,6 +380,8 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     
     private var alertActions: (primary: (() -> Void)?, other: (() -> Void)?)?
     
+    private let exteraIconProviderDisposable = MetaDisposable()
+
     private let voipDeviceToken = Promise<Data?>(nil)
     private let regularDeviceToken = Promise<Data?>(nil)
     
@@ -399,6 +403,44 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         
         let launchStartTime = CFAbsoluteTimeGetCurrent()
         
+        setAppBundleIconProvider(ExteraIconPack().makeBundleIconProvider())
+        self.exteraIconProviderDisposable.set((ExteraSettingsStore.shared.changes
+        |> map { _ in ExteraIconPack() }
+        |> distinctUntilChanged
+        |> deliverOnMainQueue).start(next: { pack in
+            setAppBundleIconProvider(pack.makeBundleIconProvider())
+        }))
+
+        exteraMakeChatListPreviewItems = { context in
+            let data = context.sharedContext.currentPresentationData.with { $0 }
+            let timestamp = Int32(clamping: Int64(Date().timeIntervalSince1970) - 4000)
+            let items = makeAppearanceChatListPreviewItems(context: context, presentation: data, theme: data.theme,
+                animationCache: context.animationCache, animationRenderer: context.animationRenderer,
+                referenceTimestamp: timestamp, groupUnreadCount: 3)
+            return Array(items.prefix(3)).map { $0 as ListViewItem }
+        }
+        defaultAlertSurface = { dark in
+            let radius = ExteraAppearance.customSectionRadius
+            if UIAccessibility.isReduceTransparencyEnabled { return (dark ? .dark : .light, radius) }
+            switch ExteraSettingsStore.shared.value(for: ExteraPreferences.interfaceStyle) {
+            case .telegram:
+                return (dark ? .dark : .light, radius)
+            case .classic:
+                return (dark ? .systemChromeMaterialDark : .systemChromeMaterialLight, radius ?? 12)
+            case .liquidGlass:
+                return (dark ? .systemThinMaterialDark : .systemThinMaterialLight, radius ?? 22)
+            }
+        }
+        defaultAlertMotion = {
+            let motion = ExteraMotion().forTarget(.menus)
+            return (speed: motion.interfaceDuration(0.3) / 0.3, scale: motion.allowsMotion)
+        }
+        defaultNavigationSlideSpring = { operation in
+            let interactive = operation == .interactivePop
+            let target: ExteraMotionTarget = operation == .push ? .settings : .back
+            let timing = ExteraMotion().slideTiming(for: target, interactive: interactive)
+            return timing.map { NavigationTransitionSpring(duration: $0.duration, bounce: $0.bounce) }
+        }
         defaultNavigationBarImpl = { presentationData in
             return NavigationBarNode(presentationData: presentationData)
         }

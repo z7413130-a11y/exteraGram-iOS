@@ -29,7 +29,6 @@ final class ExteraInterfacePreviewView: UIView {
         self.caption.numberOfLines = 0
         self.caption.textAlignment = .center
         self.caption.font = .preferredFont(forTextStyle: .caption1)
-        self.launcher.setImage(UIImage(systemName: "line.3.horizontal"), for: .normal)
         self.launcher.addAction(UIAction { [weak self] _ in self?.toggleDrawer() }, for: .touchUpInside)
         self.drawer.isHidden = true
     }
@@ -44,6 +43,7 @@ final class ExteraInterfacePreviewView: UIView {
         self.tabs = config.order.filter { ($0 != .calls || !config.hidesCalls) && ($0 != .news || !config.hidesNews) }
         if !self.tabs.contains(self.selectedTab) { self.selectedTab = .chats }
         self.caption.textColor = theme.list.itemPrimaryTextColor
+        self.launcher.setImage(config.iconPack.navigationMenuImage, for: .normal)
         self.launcher.tintColor = theme.list.itemAccentColor
         self.launcher.accessibilityLabel = strings.text("Preview side menu", "Предпросмотр бокового меню")
         self.launcher.isHidden = config.drawerMode == .tabs
@@ -51,7 +51,7 @@ final class ExteraInterfacePreviewView: UIView {
             self.shown = false
             self.drawer.isHidden = true
         }
-        self.updateBar(transition: .easeInOut(duration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.2))
+        self.updateBar(transition: UIAccessibility.isReduceMotionEnabled ? .immediate : .easeInOut(duration: 0.2))
         self.drawer.configure(appearance: config.interface, geometry: config.geometry, sectionRadius: CGFloat(config.sectionRadius), fill: theme.list.itemBlocksBackgroundColor,
             foreground: theme.list.itemPrimaryTextColor, accent: theme.list.itemAccentColor, dark: theme.overallDarkAppearance,
             title: strings.text("Preview account", "Пример аккаунта"), subtitle: nil, photo: nil,
@@ -74,7 +74,7 @@ final class ExteraInterfacePreviewView: UIView {
             if let value = self.tabItems[tab] {
                 item = value
             } else {
-                let suffix = tab.rawValue.prefix(1).uppercased() + tab.rawValue.dropFirst()
+                let suffix = tab.rawValue.prefix(1).uppercased() + String(tab.rawValue.dropFirst())
                 let icon = UIImage(bundleImageName: "Chat List/Tabs/Icon" + suffix) ?? UIImage(systemName: tab.symbol)
                 item = UITabBarItem(title: nil, image: icon?.withRenderingMode(.alwaysTemplate), selectedImage: icon?.withRenderingMode(.alwaysTemplate))
                 self.tabItems[tab] = item

@@ -10,7 +10,7 @@ enum ExteraLivePreview: Equatable {
     case avatars(CGFloat, Bool, Bool)
     case chatList(stories: Bool, search: Bool, dividers: Bool, counters: Bool, snow: Bool, senderAvatars: Bool)
     case header(title: String, centered: Bool, status: Bool, composeInMenu: Bool, compactCompose: Bool, blur: ExteraHeaderBlur)
-    case folders(ExteraFolderIcons, ExteraFolderCounters)
+    case folders(ExteraFolderIcons, ExteraFolderCounters, hideAll: Bool)
     case interface(ExteraNavigationAppearance)
     case menu(ExteraMenuAppearance, ExteraMenuOutline)
     case typography(ExteraTypography)
@@ -28,9 +28,9 @@ enum ExteraLivePreview: Equatable {
         case .interface: return 278
         case .menu: return 210
         case .motion: return 214
-        case .chatList: return 182
-        case .messages, .chatTheme: return 302
-        case .avatars, .typography: return 148
+        case .chatList: return 306
+        case .messages, .chatTheme, .typography: return 302
+        case .avatars: return 148
         }
     }
 }
@@ -76,7 +76,6 @@ final class ExteraAppearancePreviewItem: ListViewItem {
 private final class ExteraAppearancePreviewNode: ListViewItemNode {
     private let host = UIView()
     private var content: UIView?
-    private var folderSelection = 0
 
     init() { super.init(layerBacked: false) }
 
@@ -111,68 +110,15 @@ private final class ExteraAppearancePreviewNode: ListViewItemNode {
                 proxyEnabled: nil, active: true, permitRequests: false, selecting: { _ in })
             newContent = strip
         case let .avatars(fraction, uniform, animate):
-            let avatars = UIStackView(arrangedSubviews: ["A", "M", "#"].enumerated().map { index, title in
-                let button = UIButton(type: .system)
-                button.setTitle(title, for: .normal)
-                button.setTitleColor(.white, for: .normal)
-                button.titleLabel?.font = .systemFont(ofSize: 21, weight: .semibold)
-                button.backgroundColor = [list.itemAccentColor, UIColor.systemTeal, UIColor.systemIndigo][index]
-                button.layer.cornerRadius = index == 2 && !uniform ? 13 : 46 * fraction
-                button.layer.cornerCurve = .continuous
-                button.widthAnchor.constraint(equalToConstant: 46).isActive = true
-                button.heightAnchor.constraint(equalToConstant: 46).isActive = true
-                if animate {
-                    button.addAction(UIAction { [weak button] _ in
-                        guard let button, !UIAccessibility.isReduceMotionEnabled else { return }
-                        button.transform = CGAffineTransform(scaleX: 0.78, y: 1.14)
-                        UIView.animate(withDuration: 0.48, delay: 0, usingSpringWithDamping: 0.52, initialSpringVelocity: 0) {
-                            button.transform = .identity
-                        }
-                    }, for: .touchUpInside)
-                }
-                return button
-            })
-            avatars.alignment = .center
-            avatars.spacing = 12
-            let stack = UIStackView(arrangedSubviews: [avatars, label(strings.text("Chat avatars", "Аватарки чатов"))])
-            stack.axis = .vertical
-            stack.alignment = .center
-            stack.spacing = 9
-            newContent = stack
-        case let .chatList(stories, search, dividers, counters, snow, senderAvatars):
-            var rows: [UIView] = []
-            if stories { rows.append(label("◉  ◉  ◉", size: 21, color: list.itemAccentColor)) }
-            if search { rows.append(label("⌕  " + strings.text("Search", "Поиск"), color: list.itemSecondaryTextColor)) }
-            for (name, count) in [(strings.text("Design team", "Дизайн"), "3"), (strings.text("Saved Messages", "Избранное"), "")] {
-                rows.append(label(name + (counters && !count.isEmpty ? "  ·  " + count : "")))
-            }
-            let sender = UIButton(type: .system)
-            sender.setTitle(strings.text("Mira: See you soon", "Мира: До встречи"), for: .normal)
-            if senderAvatars { sender.setImage(UIImage(systemName: "person.crop.circle.fill"), for: .normal) }
-            sender.addAction(UIAction { [weak sender] _ in
-                guard let sender else { return }
-                sender.isSelected.toggle()
-                sender.setTitle(sender.isSelected ? strings.text("Mira: Sounds good!", "Мира: Договорились!") : strings.text("Mira: See you soon", "Мира: До встречи"), for: .normal)
-            }, for: .touchUpInside)
-            rows.insert(sender, at: max(0, rows.count - 1))
-            let stack = UIStackView(arrangedSubviews: rows)
-            stack.axis = .vertical
-            stack.distribution = .fillEqually
-            stack.spacing = dividers ? 8 : 0
-            if snow {
-                let container = UIView()
-                stack.frame = self.host.bounds.insetBy(dx: 10, dy: 10).offsetBy(dx: -10, dy: -10)
-                stack.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-                let snowView = ExteraSnowView(frame: stack.frame)
-                snowView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-                container.frame = stack.frame
-                container.addSubview(stack)
-                container.addSubview(snowView)
-                snowView.update(active: true, color: list.itemPrimaryTextColor)
-                newContent = container
-            } else {
-                newContent = stack
-            }
+            guard let account = item.account else { return }
+            let preview = (self.content as? ExteraAvatarPreviewView) ?? ExteraAvatarPreviewView(frame: .zero)
+            preview.configure(context: account.context, rounding: fraction, uniform: uniform, animate: animate)
+            newContent = preview
+        case let .chatList(stories, search, _, _, snow, _):
+            guard let account = item.account else { return }
+            let preview = (self.content as? ExteraNativeChatListPreviewView) ?? ExteraNativeChatListPreviewView(frame: .zero)
+            preview.configure(context: account.context, stories: stories, search: search, snow: snow)
+            newContent = preview
         case let .motion(motion):
             let tile = label(strings.text("Choose a transition", "Выбери переход"), size: 16)
             tile.backgroundColor = list.itemAccentColor.withAlphaComponent(0.10)
@@ -226,55 +172,23 @@ private final class ExteraAppearancePreviewNode: ListViewItemNode {
             preview.configure(context: account.context, appearance: theme,
                 showReaction: !ExteraSettingsStore.shared.value(for: ExteraPreferences.hideReactionsInPrivateChats))
             newContent = preview
-        case let .typography(typography):
-            let title = label(strings.text("Design team", "Команда дизайна"), size: 16)
-            title.font = typography.font(.systemFont(ofSize: 16, weight: .semibold), weight: .semibold)
-            let message = UIButton(type: .system)
-            let font = typography.font(.systemFont(ofSize: 15), weight: .regular)
-            func sample(_ value: String) -> NSAttributedString {
-                return typography.emojiStyle.applying(to: NSAttributedString(string: value, attributes: [.font: font, .foregroundColor: list.itemAccentColor]))
-            }
-            let first = sample(strings.text("Tap to change the sample 👋", "Нажмите, чтобы изменить пример 👋"))
-            let second = sample(strings.text("Tomorrow at 10:30 ☕", "Завтра в 10:30 ☕"))
-            message.setAttributedTitle(first, for: .normal)
-            message.titleLabel?.adjustsFontSizeToFitWidth = true
-            message.addAction(UIAction { [weak message] _ in
-                guard let message else { return }
-                message.isSelected.toggle()
-                message.setAttributedTitle(message.isSelected ? second : first, for: .normal)
-            }, for: .touchUpInside)
-            let stack = UIStackView(arrangedSubviews: [title, message])
-            stack.axis = .vertical
-            stack.distribution = .fillEqually
-            newContent = stack
+        case .typography:
+            guard let account = item.account else { return }
+            let preview = (self.content as? ExteraConversationPreviewView) ?? ExteraConversationPreviewView(frame: .zero)
+            preview.configure(context: account.context, appearance: .inherited,
+                showReaction: !ExteraSettingsStore.shared.value(for: ExteraPreferences.hideReactionsInPrivateChats))
+            newContent = preview
         case let .header(title, centered, status, composeInMenu, compactCompose, blur):
             guard let account = item.account else { return }
             let preview = (self.content as? ExteraChatHeaderPreviewView) ?? ExteraChatHeaderPreviewView(frame: .zero)
             preview.configure(context: account.context, title: title, centered: centered, status: status,
                 composeInMenu: composeInMenu, compactCompose: compactCompose, blur: blur)
             newContent = preview
-        case let .folders(mode, counters):
-            let stack = UIStackView()
-            stack.distribution = .fillEqually
-            stack.spacing = 4
-            for (index, name) in [strings.text("All", "Все"), strings.text("Work", "Работа"), strings.text("Personal", "Личное")].enumerated() {
-                let button = UIButton(type: .system)
-                var config = UIButton.Configuration.tinted()
-                config.image = mode == .text ? nil : UIImage(systemName: ["square.stack", "briefcase", "star"][index])
-                let badge = index == 1 ? (counters == .all ? " 6" : counters == .unmuted ? " 2" : "") : ""
-                config.title = mode == .icons ? badge : name + badge
-                config.imagePadding = 4
-                config.baseForegroundColor = index == self.folderSelection ? list.itemAccentColor : list.itemSecondaryTextColor
-                button.configuration = config
-                button.accessibilityLabel = name
-                button.addAction(UIAction { [weak self] _ in
-                    guard let self else { return }
-                    self.folderSelection = index
-                    self.apply(item, params: params)
-                }, for: .touchUpInside)
-                stack.addArrangedSubview(button)
-            }
-            newContent = stack
+        case let .folders(mode, counters, hideAll):
+            guard let account = item.account else { return }
+            let preview = (self.content as? ExteraFolderTabsPreviewView) ?? ExteraFolderTabsPreviewView(frame: .zero)
+            preview.configure(context: account.context, mode: mode, counters: counters, hideAll: hideAll)
+            newContent = preview
         case let .interface(config):
             let preview = (self.content as? ExteraInterfacePreviewView) ?? ExteraInterfacePreviewView(frame: .zero)
             preview.configure(config: config, data: item.presentationData, strings: strings)

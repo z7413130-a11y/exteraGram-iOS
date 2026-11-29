@@ -2996,7 +2996,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
                 let store = ExteraSettingsStore.shared
                 if self.openExteraNavigationMenu != nil, ExteraNavigationAppearance(store: store).drawerMode != .tabs,
                    displayBackButton == false, let edit = leftButton, edit.id == AnyHashable("edit"),
-                   let image = UIImage(systemName: "line.3.horizontal", withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .medium)) {
+                   let image = ExteraIconPack(store: store).navigationMenuImage {
                     let strings = ExteraStrings(languageCode: self.presentationData.strings.baseLanguageCode)
                     leftButton = NavigationBarComponent.Button(id: "exteraOpenMenu", content: .image(image.withRenderingMode(.alwaysTemplate)),
                         staysInRow: true, action: { [weak self] _ in self?.openExteraNavigationMenu?() },

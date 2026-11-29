@@ -391,6 +391,7 @@ public enum ChatExpiredStoryIndicatorType: Hashable {
 }
 
 public enum PresentationResourceParameterKey: Hashable {
+    case itemListCorners(top: Bool, bottom: Bool, radius: CGFloat)
     case chatOutgoingFullCheck(CGFloat)
     case chatOutgoingPartialCheck(CGFloat)
     case chatMediaFullCheck(CGFloat)

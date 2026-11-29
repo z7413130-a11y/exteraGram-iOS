@@ -1,3 +1,4 @@
+import ExteraSettings
 import Foundation
 import UIKit
 import Display
@@ -363,15 +364,9 @@ public struct PresentationResourcesItemList {
         if !top && !bottom {
             return nil
         }
-        let key: PresentationResourceKey
-        if top && bottom {
-            key = glass ? PresentationResourceKey.itemListCornersBothGlass : PresentationResourceKey.itemListCornersBoth
-        } else if top {
-            key = glass ? PresentationResourceKey.itemListCornersTopGlass : PresentationResourceKey.itemListCornersTop
-        } else {
-            key = glass ? PresentationResourceKey.itemListCornersBottomGlass : PresentationResourceKey.itemListCornersBottom
-        }
-        return theme.image(key.rawValue, { theme in
+        let cornerRadius = ExteraAppearance.customSectionRadius ?? (glass ? 26.0 : 11.0)
+        let key = PresentationResourceParameterKey.itemListCorners(top: top, bottom: bottom, radius: cornerRadius)
+        return theme.image(key, { theme in
             return generateImage(CGSize(width: 56.0, height: 56.0), rotatedContext: { (size, context) in
                 let bounds = CGRect(origin: CGPoint(), size: size)
                 context.setFillColor(theme.list.blocksBackgroundColor.cgColor)
@@ -388,7 +383,6 @@ public struct PresentationResourcesItemList {
                     corners.insert(.bottomLeft)
                     corners.insert(.bottomRight)
                 }
-                let cornerRadius: CGFloat = glass ? 26.0 : 11.0
                 let path = UIBezierPath(roundedRect: bounds, byRoundingCorners: corners, cornerRadii: CGSize(width: cornerRadius, height: cornerRadius))
                 context.addPath(path.cgPath)
                 context.fillPath()

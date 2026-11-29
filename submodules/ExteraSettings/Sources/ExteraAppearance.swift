@@ -14,6 +14,11 @@ public enum ExteraAppearance {
         return CGFloat(min(28, max(0, value)) / 56)
     }
 
+    public static var customSectionRadius: CGFloat? {
+        guard let value = ExteraSettingsStore.shared.storedValue(for: ExteraPreferences.sectionRadius) else { return nil }
+        return CGFloat(min(26, max(0, value)))
+    }
+
     public static var stickerScale: CGFloat {
         let value = ExteraSettingsStore.shared.value(for: ExteraPreferences.stickerSize)
         return CGFloat(1 + (min(20, max(4, value)) - 12) / 24)
@@ -22,6 +27,7 @@ public enum ExteraAppearance {
 
 /// The chat uses this value to refresh existing rows only after a visual setting changes.
 public struct ExteraChatVisualSettings: Equatable {
+    private let typography: ExteraTypography
     private let hideShare: Bool
     private let hideTail: Bool
     private let editedIcon: Bool
@@ -36,6 +42,7 @@ public struct ExteraChatVisualSettings: Equatable {
     private let hideGroupReactions: Bool
 
     public init(store: ExteraSettingsStore = .shared) {
+        self.typography = store.value(for: ExteraPreferences.typography).normalized
         self.hideShare = store.value(for: ExteraPreferences.hideShareButton)
         self.hideTail = store.value(for: ExteraPreferences.removeMessageTail)
         self.editedIcon = store.value(for: ExteraPreferences.replaceEditedWithIcon)

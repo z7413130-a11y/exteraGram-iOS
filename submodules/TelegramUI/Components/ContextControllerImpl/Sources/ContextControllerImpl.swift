@@ -11,8 +11,7 @@ import TelegramCore
 import UIKitRuntimeUtils
 import UndoUI
 import TextSelectionNode
-
-private let animationDurationFactor: Double = 1.0
+import ExteraSettings
 
 func convertFrame(_ frame: CGRect, from fromView: UIView, to toView: UIView) -> CGRect {
     let sourceWindowFrame = fromView.convert(frame, to: nil)
@@ -500,6 +499,7 @@ final class ContextControllerNode: ViewControllerTracingNode, ASScrollViewDelega
             return
         }
         
+        let animationDurationFactor = ExteraMotion().forTarget(.menus).interfaceDuration(0.42) / 0.42
         switch self.legacySource {
         case .location, .reference:
             break
@@ -685,6 +685,7 @@ final class ContextControllerNode: ViewControllerTracingNode, ASScrollViewDelega
             return
         }
         
+        let animationDurationFactor = ExteraMotion().forTarget(.menus).interfaceDuration(0.42) / 0.42
         var transitionDuration: Double = 0.2
         var transitionCurve: ContainedViewLayoutTransitionCurve = .easeInOut
         
@@ -874,7 +875,7 @@ final class ContextControllerNode: ViewControllerTracingNode, ASScrollViewDelega
                     let propertyAnimator = propertyAnimator as? UIViewPropertyAnimator
                     propertyAnimator?.stopAnimation(true)
                 }
-                self.propertyAnimator = UIViewPropertyAnimator(duration: transitionDuration * UIView.animationDurationFactor(), curve: .easeInOut, animations: {
+                self.propertyAnimator = UIViewPropertyAnimator(duration: transitionDuration * animationDurationFactor * UIView.animationDurationFactor(), curve: .easeInOut, animations: {
                     //self?.effectView.effect = nil
                 })
             }
@@ -1023,7 +1024,7 @@ final class ContextControllerNode: ViewControllerTracingNode, ASScrollViewDelega
                     let propertyAnimator = propertyAnimator as? UIViewPropertyAnimator
                     propertyAnimator?.stopAnimation(true)
                 }
-                self.propertyAnimator = UIViewPropertyAnimator(duration: transitionDuration * UIView.animationDurationFactor(), curve: .easeInOut, animations: { [weak self] in
+                self.propertyAnimator = UIViewPropertyAnimator(duration: transitionDuration * animationDurationFactor * UIView.animationDurationFactor(), curve: .easeInOut, animations: { [weak self] in
                     self?.effectView.effect = nil
                 })
             }

@@ -77,10 +77,11 @@ enum ExteraAppearancePage: Int, CaseIterable {
                 status: !store.value(for: ExteraPreferences.hideActionBarStatus),
                 composeInMenu: store.value(for: ExteraPreferences.hideFloatingButton),
                 compactCompose: store.value(for: ExteraPreferences.squareFab),
-                blur: ExteraHeaderBlur(rawValue: store.value(for: ExteraPreferences.headerBlurStyle)) ?? .standard)
+                blur: ExteraHeaderBlur(store: store))
         case .folders:
             return .folders(ExteraFolderIcons(rawValue: store.value(for: ExteraPreferences.tabIcons)) ?? .text,
-                ExteraFolderCounters(rawValue: store.value(for: ExteraPreferences.tabCounterMode)) ?? .all)
+                ExteraFolderCounters(rawValue: store.value(for: ExteraPreferences.tabCounterMode)) ?? .all,
+                hideAll: store.value(for: ExteraPreferences.hideAllChats))
         case .navigation:
             let config = ExteraNavigationAppearance(store: store)
             return .interface(config)

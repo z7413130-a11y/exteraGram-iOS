@@ -117,4 +117,24 @@ final class StoryPeerListTitleLayoutTests: XCTestCase {
         XCTAssertEqual(withStatus, 116.0)
         XCTAssertLessThanOrEqual(withStatus + 73.0, self.narrowMaxX - StoryPeerListTitleLayout.trailingMargin)
     }
+
+    func test_leftTitle_usesTheLeadingMarginWithProxyAndStatus() {
+        let width: CGFloat = 375.0
+        let start: CGFloat = 76.0
+        let end: CGFloat = 225.0
+        let textAndStatusWidth: CGFloat = 130.0
+        let collapsed = StoryPeerListTitleLayout.contentOrigin(containerWidth: width, contentWidth: textAndStatusWidth,
+            minX: start, maxX: end, preferLeading: true)
+        let expanded = StoryPeerListTitleLayout.expandedTitleOrigin(containerWidth: width, titleWidth: textAndStatusWidth,
+            minX: start, maxX: end, preferLeading: true)
+        XCTAssertEqual(collapsed, 80.0)
+        XCTAssertEqual(expanded, collapsed)
+        XCTAssertLessThanOrEqual(expanded + textAndStatusWidth, end - StoryPeerListTitleLayout.trailingMargin)
+    }
+
+    func test_centeredTitle_clampsToTheButtonBand() {
+        let origin = StoryPeerListTitleLayout.contentOrigin(containerWidth: 375.0, contentWidth: 130.0,
+            minX: 76.0, maxX: 225.0, preferCentered: true)
+        XCTAssertEqual(origin, 91.0)
+    }
 }

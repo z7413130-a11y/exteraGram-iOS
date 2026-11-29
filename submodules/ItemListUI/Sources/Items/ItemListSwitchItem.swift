@@ -1,3 +1,4 @@
+import ExteraSettings
 import Foundation
 import UIKit
 import Display
@@ -41,9 +42,9 @@ public class ItemListSwitchItem: ListViewItem, ItemListItem {
     let action: (() -> Void)?
     public let tag: ItemListItemTag?
     
-    public init(presentationData: ItemListPresentationData, systemStyle: ItemListSystemStyle = .legacy, icon: UIImage? = nil, title: String, text: String? = nil, textColor: TextColor = .primary, titleBadgeComponent: AnyComponent<Empty>? = nil, value: Bool, type: ItemListSwitchItemNodeType = .regular, enableInteractiveChanges: Bool = true, enabled: Bool = true, displayLocked: Bool = false, disableLeadingInset: Bool = false, maximumNumberOfLines: Int = 1, noCorners: Bool = false, sectionId: ItemListSectionId, style: ItemListStyle, updated: @escaping (Bool) -> Void, activatedWhileDisabled: @escaping () -> Void = {}, action: (() -> Void)? = nil, tag: ItemListItemTag? = nil) {
+    public init(presentationData: ItemListPresentationData, systemStyle: ItemListSystemStyle? = nil, icon: UIImage? = nil, title: String, text: String? = nil, textColor: TextColor = .primary, titleBadgeComponent: AnyComponent<Empty>? = nil, value: Bool, type: ItemListSwitchItemNodeType = .regular, enableInteractiveChanges: Bool = true, enabled: Bool = true, displayLocked: Bool = false, disableLeadingInset: Bool = false, maximumNumberOfLines: Int = 1, noCorners: Bool = false, sectionId: ItemListSectionId, style: ItemListStyle, updated: @escaping (Bool) -> Void, activatedWhileDisabled: @escaping () -> Void = {}, action: (() -> Void)? = nil, tag: ItemListItemTag? = nil) {
         self.presentationData = presentationData
-        self.systemStyle = systemStyle
+        self.systemStyle = .forSection(style, override: systemStyle)
         self.icon = icon
         self.title = title
         self.text = text
@@ -286,15 +287,18 @@ public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode {
         var currentDisabledOverlayNode = self.disabledOverlayNode
         
         return { [weak self] item, params, neighbors in
+            let typography = ExteraSettingsStore.shared.value(for: ExteraPreferences.typography).normalized
             var contentSize: CGSize
             var insets: UIEdgeInsets
             let separatorHeight = UIScreenPixel
-            let separatorRightInset: CGFloat = item.systemStyle == .glass ? 16.0 : 0.0
+            let geometry = ExteraSettingsStore.shared.value(for: ExteraPreferences.geometry).normalized
+            let separatorRightInset: CGFloat = (item.systemStyle == .glass ? 16.0 : 0.0) + (geometry.dividers == .segments ? 12.0 : 0.0)
+            let separatorLeadingInset: CGFloat = geometry.dividers == .segments ? 12.0 : 0.0
             
             let itemBackgroundColor: UIColor
             let itemSeparatorColor: UIColor
             
-            let titleFont = Font.regular(item.presentationData.fontSize.itemListBaseFontSize)
+            let titleFont = typography.font(Font.regular(item.presentationData.fontSize.itemListBaseFontSize), weight: .regular)
             let textFont = Font.regular(item.presentationData.fontSize.itemListBaseFontSize * 14.0 / 17.0)
             
             var updatedTheme: PresentationTheme?
@@ -338,7 +342,7 @@ public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode {
                 topInset += 4.0
             }
             
-            var leftInset = 16.0 + params.leftInset
+            var leftInset = CGFloat(geometry.insets + 4) + params.leftInset
             if let _ = item.icon {
                 leftInset += 43.0
             }
@@ -503,7 +507,7 @@ public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode {
                             let bottomStripeInset: CGFloat
                             switch neighbors.bottom {
                                 case .sameSection(false):
-                                    bottomStripeInset = leftInset
+                                    bottomStripeInset = (geometry.dividers == .line ? params.leftInset + 16 : leftInset) + separatorLeadingInset
                                     strongSelf.bottomStripeNode.isHidden = false
                                 default:
                                     bottomStripeInset = 0.0
@@ -522,6 +526,14 @@ public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode {
                             transition.updateFrame(node: strongSelf.bottomStripeNode, frame: CGRect(origin: CGPoint(x: bottomStripeInset, y: contentSize.height - separatorHeight), size: CGSize(width: layoutSize.width - params.rightInset - bottomStripeInset - separatorRightInset, height: separatorHeight)))
                     }
                     
+                    if item.style == .plain {
+                        strongSelf.bottomStripeNode.isHidden = false
+                    }
+                    if geometry.dividers == .hidden {
+                        strongSelf.topStripeNode.isHidden = true
+                        strongSelf.bottomStripeNode.isHidden = true
+                    }
+
                     var titleOriginY = floorToScreenPixels((contentSize.height - titleLayout.size.height) / 2.0) + 1.0
                     if textLayoutAndApply != nil {
                         titleOriginY = topInset + 1.0

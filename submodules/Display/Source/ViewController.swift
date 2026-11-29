@@ -4,6 +4,9 @@ import AsyncDisplayKit
 import SwiftSignalKit
 import UIKitRuntimeUtils
 
+/// App-supplied timing for native navigation. Specialized controllers may override it.
+public var defaultNavigationSlideSpring: ((NavigationExpansionOperation) -> NavigationTransitionSpring?)?
+
 public protocol StandalonePresentableController: ViewController {
 }
 
@@ -231,7 +234,7 @@ public protocol CustomViewControllerNavigationDataSummary: AnyObject {
     /// This screen's side when the screen above it expands out of it (a push or pop between the two); nil: it does not
     /// take part.
     open func navigationSlideSpring(for operation: NavigationExpansionOperation) -> NavigationTransitionSpring? {
-        return nil
+        return defaultNavigationSlideSpring?(operation)
     }
 
     open func navigationExpansionSource(above controller: ViewController, operation: NavigationExpansionOperation) -> NavigationExpansionSource? {

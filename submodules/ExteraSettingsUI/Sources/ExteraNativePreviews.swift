@@ -1,26 +1,97 @@
 import AccountContext
 import AsyncDisplayKit
+import AvatarNode
 import ChatListHeaderComponent
 import ChatListTitleView
 import ComponentFlow
 import Display
 import ExteraSettings
+import HorizontalTabsComponent
 import NavigationBarComponent
+import SwiftSignalKit
 import TelegramCore
 import TelegramPresentationData
 import UIKit
 import WallpaperBackgroundNode
 
+public var exteraMakeChatListPreviewItems: ((AccountContext) -> [ListViewItem])?
+
+private func previewPeer(_ name: String, index: Int) -> EnginePeer {
+    let peerId = EnginePeer.Id(namespace: Namespaces.Peer.CloudUser, id: EnginePeer.Id.Id._internalFromInt64Value(Int64(index + 20)))
+    return .user(TelegramUser(id: peerId, accessHash: nil, firstName: name, lastName: nil, username: nil, phone: nil,
+        photo: [], botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: nil, usernames: [], storiesHidden: nil,
+        nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil,
+        subscriberCount: nil, verificationIconFileId: nil))
+}
+
+private func previewStorySubscriptions() -> EngineStorySubscriptions {
+    let items = ["Mira", "Alex", "Sam"].enumerated().map { index, name -> EngineStorySubscriptions.Item in
+        return EngineStorySubscriptions.Item(peer: previewPeer(name, index: index), hasUnseen: index < 2, hasUnseenCloseFriends: false,
+            hasLiveItems: false, hasPending: false, storyCount: 1, unseenCount: index < 2 ? 1 : 0, lastTimestamp: 0)
+    }
+    return EngineStorySubscriptions(accountItem: nil, items: items, hasMoreToken: nil)
+}
+
+final class ExteraAvatarPreviewView: UIView {
+    private let avatars = (0..<3).map { _ in AvatarNode(font: avatarPlaceholderFont(size: 22)) }
+    private var animate = false
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        for avatar in self.avatars {
+            let button = UIButton(type: .system)
+            button.addAction(UIAction { [weak self, weak avatar] _ in
+                guard let self, let avatar, self.animate, !UIAccessibility.isReduceMotionEnabled else { return }
+                let motion = ExteraMotion().forTarget(.chatOpen)
+                guard motion.allowsMotion else { return }
+                avatar.view.transform = CGAffineTransform(scaleX: 0.94, y: 0.94)
+                motion.animate(duration: 0.25, { avatar.view.transform = .identity })
+            }, for: .touchUpInside)
+            button.addSubview(avatar.view)
+            avatar.view.isUserInteractionEnabled = false
+            self.addSubview(button)
+        }
+    }
+
+    required init?(coder: NSCoder) { return nil }
+
+    func configure(context: AccountContext, rounding: CGFloat, uniform: Bool, animate: Bool) {
+        self.animate = animate
+        let data = context.sharedContext.currentPresentationData.with { $0 }
+        let strings = ExteraStrings(languageCode: data.strings.baseLanguageCode)
+        let names = [strings.text("Mira", "Мира"), strings.text("Alex", "Алекс"), strings.text("Forum", "Форум")]
+        for (index, avatar) in self.avatars.enumerated() {
+            let clipStyle: AvatarNodeClipStyle = index == 2 && !uniform ? .roundedRect : .customRadius(rounding)
+            avatar.setPeer(context: context, theme: data.theme, peer: previewPeer(names[index], index: index),
+                clipStyle: clipStyle, displayDimensions: CGSize(width: 52, height: 52))
+            avatar.view.superview?.accessibilityLabel = names[index]
+        }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let dimension: CGFloat = min(52, floor((self.bounds.width - 24) / 3))
+        guard dimension > 0 else { return }
+        let width = dimension * 3 + 24
+        for (index, avatar) in self.avatars.enumerated() {
+            avatar.view.superview?.frame = CGRect(x: (self.bounds.width - width) / 2 + CGFloat(index) * (dimension + 12),
+                y: (self.bounds.height - dimension) / 2, width: dimension, height: dimension)
+            avatar.frame = CGRect(x: 0, y: 0, width: dimension, height: dimension)
+        }
+    }
+}
+
 final class ExteraChatHeaderPreviewView: UIView {
     private let bar = ComponentView<Empty>()
     private var render: ((ComponentTransition) -> Void)?
 
-    func configure(context: AccountContext, title: String, centered: Bool, status: Bool, composeInMenu: Bool, compactCompose: Bool, blur: ExteraHeaderBlur) {
+    func configure(context: AccountContext, title: String, centered: Bool, status: Bool, composeInMenu: Bool, compactCompose: Bool, blur: ExteraHeaderBlur, search: Bool = false, stories: Bool = false) {
+        let subscriptions = stories ? previewStorySubscriptions() : nil
         self.render = { [weak self, weak context] transition in
             guard let self, let context, self.bounds.width > 60 else { return }
             let data = context.sharedContext.currentPresentationData.with { $0 }
             let drawer = ExteraNavigationAppearance().drawerMode != .tabs
-            let menuImage = UIImage(systemName: "line.3.horizontal", withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .medium))
+            let menuImage = ExteraIconPack().navigationMenuImage
             let leading: NavigationBarComponent.Button.Content
             if drawer, let menuImage {
                 leading = .image(menuImage.withRenderingMode(.alwaysTemplate))
@@ -43,19 +114,20 @@ final class ExteraChatHeaderPreviewView: UIView {
             }
             let size = self.bar.update(transition: transition, component: AnyComponent(ChatListNavigationBar(
                 context: context, theme: data.theme, strings: data.strings, statusBarHeight: 0,
-                leftInset: 0, rightInset: 0, search: nil, activeSearch: nil,
+                leftInset: 0, rightInset: 0, search: search ? .init(isEnabled: true) : nil, activeSearch: nil,
                 primaryContent: content, secondaryContent: nil, secondaryTransition: 0,
-                preferCenteredTitle: centered, preferLeadingTitle: !centered, storySubscriptions: nil, storiesIncludeHidden: false,
+                preferCenteredTitle: centered, preferLeadingTitle: !centered, storySubscriptions: subscriptions, storiesIncludeHidden: false,
                 uploadProgress: [:], headerPanels: nil, tabsNode: nil, tabsNodeIsSearch: false,
                 accessoryPanelContainer: nil, accessoryPanelContainerHeight: 0, edgeAppearance: material,
                 activateSearch: { _ in }, openStatusSetup: { _ in }, allowAutomaticOrder: {})),
                 environment: {}, containerSize: self.bounds.size)
-            if let view = self.bar.view {
+            if let view = self.bar.view as? ChatListNavigationBar.View {
                 if view.superview == nil {
                     view.isUserInteractionEnabled = false
                     self.addSubview(view)
                 }
                 transition.setFrame(view: view, frame: CGRect(origin: .zero, size: size))
+                view.applyScroll(offset: 0, allowAvatarsExpansion: false, transition: transition)
             }
         }
         self.render?(UIAccessibility.isReduceMotionEnabled ? .immediate : .easeInOut(duration: 0.22))
@@ -68,6 +140,140 @@ final class ExteraChatHeaderPreviewView: UIView {
     }
 }
 
+final class ExteraFolderTabsPreviewView: UIView {
+    private let tabs = ComponentView<Empty>()
+    private var render: ((ComponentTransition) -> Void)?
+    private var selected = 0
+
+    func configure(context: AccountContext, mode: ExteraFolderIcons, counters: ExteraFolderCounters, hideAll: Bool) {
+        self.render = { [weak self, weak context] transition in
+            guard let self, let context, self.bounds.width > 60 else { return }
+            let data = context.sharedContext.currentPresentationData.with { $0 }
+            let strings = ExteraStrings(languageCode: data.strings.baseLanguageCode)
+            let samples = [(data.strings.ChatList_Tabs_All, "square.stack"),
+                (strings.text("Work", "Работа"), "folder"), (strings.text("Personal", "Личное"), "bookmark")]
+            let options = samples.enumerated().compactMap { index, sample -> HorizontalTabsComponent.Tab? in
+                if hideAll && self.selected != 0 && index == 0 { return nil }
+                let content: HorizontalTabsComponent.Tab.Content = mode == .text
+                    ? .title(.init(text: sample.0, entities: [], enableAnimations: false))
+                    : .custom(AnyComponent(ExteraFolderLabel(title: mode == .icons ? "" : sample.0,
+                        icon: sample.1, color: data.theme.list.itemPrimaryTextColor)))
+                let badge: HorizontalTabsComponent.Tab.Badge? = index == 1 && counters != .hidden
+                    ? .init(title: counters == .unmuted ? "2" : "6", isAccent: true) : nil
+                return .init(id: AnyHashable(index), content: content, badge: badge,
+                    action: { [weak self] in
+                        guard let self else { return }
+                        self.selected = self.selected == index ? 0 : index
+                        self.render?(UIAccessibility.isReduceMotionEnabled ? .immediate : .easeInOut(duration: 0.22))
+                    }, accessibilityLabel: sample.0)
+            }
+            let size = self.tabs.update(transition: transition, component: AnyComponent(HorizontalTabsComponent(
+                context: context, theme: data.theme, tabs: options, selectedTab: AnyHashable(self.selected),
+                isEditing: false, liftWhileSwitching: !UIAccessibility.isReduceMotionEnabled)),
+                environment: {}, containerSize: self.bounds.size)
+            if let view = self.tabs.view {
+                if view.superview == nil { self.addSubview(view) }
+                transition.setFrame(view: view, frame: CGRect(x: 0, y: (self.bounds.height - size.height) / 2,
+                    width: size.width, height: size.height))
+            }
+        }
+        self.render?(UIAccessibility.isReduceMotionEnabled ? .immediate : .easeInOut(duration: 0.22))
+        self.setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        self.render?(.immediate)
+    }
+}
+
+final class ExteraNativeChatListPreviewView: UIView {
+    private let header = ExteraChatHeaderPreviewView()
+    private let scroll = UIScrollView()
+    private let rows = ASDisplayNode()
+    private let snow = ExteraSnowView(frame: .zero)
+    private var nodes: [ListViewItemNode] = []
+    private var items: [ListViewItem] = []
+    private var showsSearch = false
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        self.clipsToBounds = true
+        self.scroll.contentInsetAdjustmentBehavior = .never
+        self.scroll.addSubview(self.rows.view)
+        self.addSubview(self.scroll)
+        self.addSubview(self.header)
+        self.addSubview(self.snow)
+    }
+
+    required init?(coder: NSCoder) { return nil }
+
+    func configure(context: AccountContext, stories: Bool, search: Bool, snow: Bool) {
+        let store = ExteraSettingsStore.shared
+        let data = context.sharedContext.currentPresentationData.with { $0 }
+        let strings = ExteraStrings(languageCode: data.strings.baseLanguageCode)
+        let title = ExteraChatListTitle(rawValue: store.value(for: ExteraPreferences.titleText)) ?? .chats
+        self.showsSearch = search
+        self.backgroundColor = data.theme.chatList.backgroundColor
+        self.header.configure(context: context, title: title.title(strings), centered: ExteraChatTitlePlacement(store: store) == .center,
+            status: !store.value(for: ExteraPreferences.hideActionBarStatus),
+            composeInMenu: store.value(for: ExteraPreferences.hideFloatingButton), compactCompose: store.value(for: ExteraPreferences.squareFab),
+            blur: ExteraHeaderBlur(store: store), search: search, stories: stories)
+        self.items = exteraMakeChatListPreviewItems?(context) ?? []
+        self.snow.update(active: snow, color: data.theme.rootController.navigationBar.primaryTextColor)
+        self.setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard self.bounds.width > 72 else { return }
+        let headerHeight: CGFloat = self.showsSearch ? 111 : 55
+        self.header.frame = CGRect(x: 0, y: 0, width: self.bounds.width, height: headerHeight)
+        self.snow.frame = self.header.frame
+        self.scroll.frame = CGRect(x: 0, y: headerHeight, width: self.bounds.width, height: max(1, self.bounds.height - headerHeight))
+        let params = ListViewItemLayoutParams(width: self.scroll.bounds.width, leftInset: 0, rightInset: 0,
+            availableHeight: self.scroll.bounds.height)
+        updatePreviewRows(items: self.items, nodes: &self.nodes, container: self.rows, params: params)
+        let size = CGSize(width: self.scroll.bounds.width, height: self.nodes.reduce(0) { $0 + $1.frame.height })
+        self.scroll.contentSize = size
+        self.rows.frame = CGRect(origin: .zero, size: size)
+        var y: CGFloat = 0
+        for node in self.nodes {
+            node.isUserInteractionEnabled = false
+            node.updateFrame(CGRect(x: 0, y: y, width: size.width, height: node.frame.height), within: size)
+            y += node.frame.height
+        }
+    }
+}
+
+private func updatePreviewRows(items: [ListViewItem], nodes: inout [ListViewItemNode], container: ASDisplayNode, params: ListViewItemLayoutParams) {
+    while nodes.count > items.count { nodes.removeLast().removeFromSupernode() }
+    for index in items.indices {
+        let item = items[index]
+        let neighbors = ListViewItemNeighbors(previous: index > 0 ? items[index - 1].neighborDescriptor : nil,
+            next: index + 1 < items.count ? items[index + 1].neighborDescriptor : nil)
+        if nodes.indices.contains(index) {
+            let node = nodes[index]
+            item.updateNode(async: { $0() }, node: { node }, params: params, neighbors: neighbors, animation: .None) { layout, apply in
+                node.contentSize = layout.contentSize
+                node.insets = layout.insets
+                node.frame = CGRect(origin: node.frame.origin, size: layout.size)
+                apply(ListViewItemApply())
+            }
+        } else {
+            var configuredNode: ListViewItemNode?
+            item.nodeConfiguredForParams(async: { $0() }, params: params, synchronousLoads: true, neighbors: neighbors) { node, apply in
+                apply().1(ListViewItemApply())
+                configuredNode = node
+            }
+            if let node = configuredNode {
+                nodes.append(node)
+                container.addSubnode(node)
+            }
+        }
+    }
+}
+
 final class ExteraConversationPreviewView: UIView {
     private static let bundledSticker: Data? = Bundle.main.url(forResource: "ExteraPreviewSticker", withExtension: "webp").flatMap { try? Data(contentsOf: $0) }
     private let scroll = UIScrollView()
@@ -76,6 +282,8 @@ final class ExteraConversationPreviewView: UIView {
     private var nodes: [ListViewItemNode] = []
     private weak var context: AccountContext?
     private var sticker: TelegramMediaFile?
+    private var availableReactions: AvailableReactions?
+    private let reactionsDisposable = MetaDisposable()
     private var appearance: ExteraChatTheme = .inherited
     private var showReaction = true
     private var reactionSelected = false
@@ -94,6 +302,8 @@ final class ExteraConversationPreviewView: UIView {
 
     required init?(coder: NSCoder) { return nil }
 
+    deinit { self.reactionsDisposable.dispose() }
+
     func configure(context: AccountContext, appearance: ExteraChatTheme, showReaction: Bool) {
         if self.context !== context {
             self.context = context
@@ -102,6 +312,13 @@ final class ExteraConversationPreviewView: UIView {
             for node in self.nodes { node.removeFromSupernode() }
             self.nodes.removeAll()
             self.sticker = Self.loadSticker(context: context)
+            self.availableReactions = nil
+            self.reactionsDisposable.set((context.engine.stickers.availableReactions()
+            |> take(1)
+            |> deliverOnMainQueue).start(next: { [weak self] available in
+                self?.availableReactions = available
+                self?.updateMessages(animated: false)
+            }))
         }
         self.appearance = appearance
         self.showReaction = showReaction
@@ -172,7 +389,7 @@ final class ExteraConversationPreviewView: UIView {
                 associatedMedia: [:], associatedThreadInfo: nil, associatedStories: [:])
         }
         var samples = [
-            sample(id: 1, outgoing: false, text: strings.text("Did you see the new theme?", "Видел новую тему?")),
+            sample(id: 1, outgoing: false, text: strings.text("Did you see the new theme? 👋", "Видел новую тему? 👋")),
             sample(id: 2, outgoing: true, text: strings.text("Yes, it looks great!", "Да, отлично выглядит!"),
                 edited: true),
         ]
@@ -189,7 +406,7 @@ final class ExteraConversationPreviewView: UIView {
                     guard tapped.id.id == 2, let self, self.showReaction else { return }
                     self.reactionSelected.toggle()
                     self.updateMessages(animated: true)
-                }, clickThroughMessage: nil, backgroundNode: background, availableReactions: nil, accountPeer: nil,
+                }, clickThroughMessage: nil, backgroundNode: background, availableReactions: self.availableReactions, accountPeer: nil,
                 isCentered: false, isPreview: true, isStandalone: false, rank: nil, rankRole: nil,
                 isGiftMessageComposerPreview: false, activateGiftMessageInput: nil)
         }
@@ -198,26 +415,7 @@ final class ExteraConversationPreviewView: UIView {
         let transition: ContainedViewLayoutTransition = animated && !UIAccessibility.isReduceMotionEnabled
             ? .animated(duration: 0.22, curve: .easeInOut) : .immediate
 
-        for index in items.indices {
-            let item = items[index]
-            let neighbors = ListViewItemNeighbors(previous: index > 0 ? items[index - 1].neighborDescriptor : nil,
-                next: index + 1 < items.count ? items[index + 1].neighborDescriptor : nil)
-            if self.nodes.indices.contains(index) {
-                let node = self.nodes[index]
-                item.updateNode(async: { $0() }, node: { node }, params: params, neighbors: neighbors, animation: .None) { layout, apply in
-                    node.contentSize = layout.contentSize
-                    node.insets = layout.insets
-                    node.frame = CGRect(origin: node.frame.origin, size: layout.size)
-                    apply(ListViewItemApply())
-                }
-            } else {
-                item.nodeConfiguredForParams(async: { $0() }, params: params, synchronousLoads: true, neighbors: neighbors) { node, apply in
-                    apply().1(ListViewItemApply())
-                    self.nodes.append(node)
-                    self.rows.addSubnode(node)
-                }
-            }
-        }
+        updatePreviewRows(items: items, nodes: &self.nodes, container: self.rows, params: params)
 
         let height = max(self.bounds.height, self.nodes.reduce(16) { $0 + $1.frame.height })
         let size = CGSize(width: self.bounds.width, height: height)

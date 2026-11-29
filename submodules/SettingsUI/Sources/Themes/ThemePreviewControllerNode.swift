@@ -365,179 +365,10 @@ final class ThemePreviewControllerNode: ASDisplayNode, ASScrollViewDelegate {
     }
     
     private func updateChatsLayout(layout: ContainerViewLayout, topInset: CGFloat, transition: ContainedViewLayoutTransition) {
-        var items: [ChatListItem] = []
-        
-        let interaction = ChatListNodeInteraction(context: self.context, animationCache: self.animationCache, animationRenderer: self.animationRenderer, activateSearch: {}, peerSelected: { _, _, _, _, _ in }, disabledPeerSelected: { _, _, _ in }, togglePeerSelected: { _, _ in }, togglePeersSelection: { _, _ in }, additionalCategorySelected: { _ in
-        }, messageSelected: { _, _, _, _ in}, groupSelected: { _ in }, addContact: { _ in }, setPeerIdWithRevealedOptions: { _, _ in }, setItemPinned: { _, _ in }, setPeerMuted: { _, _ in }, setPeerThreadMuted: { _, _, _ in }, deletePeer: { _, _ in }, deletePeerThread: { _, _ in }, setPeerThreadStopped: { _, _, _ in }, setPeerThreadPinned: { _, _, _ in }, setPeerThreadHidden: { _, _, _ in }, updatePeerGrouping: { _, _ in }, togglePeerMarkedUnread: { _, _ in}, toggleArchivedFolderHiddenByDefault: {}, toggleThreadsSelection: { _, _ in }, hidePsa: { _ in
-        }, activateChatPreview: { _, _, _, gesture, _ in
-            gesture?.cancel()
-        }, present: { _ in
-        }, openForumThread: { _, _ in }, openStorageManagement: {}, openPasswordSetup: {}, openPremiumIntro: {}, openPremiumGift: { _, _ in }, openPremiumManagement: {}, openActiveSessions: {
-        }, openBirthdaySetup: {
-        }, performActiveSessionAction: { _, _ in
-        }, performBotConnectionReviewAction: { _, _ in
-        }, openChatFolderUpdates: {}, hideChatFolderUpdates: {
-        }, openStories: { _, _ in
-        }, openStarsTopup: { _ in
-        }, editPeer: { _ in
-        }, openWebApp: { _ in
-        }, openPhotoSetup: {
-        }, openAdInfo: { _, _ in
-        }, openAccountFreezeInfo: {
-        }, openUrl: { _ in
-        })
+        let items = makeAppearanceChatListPreviewItems(context: self.context, presentation: self.presentationData,
+            theme: self.previewTheme, animationCache: self.animationCache, animationRenderer: self.animationRenderer,
+            referenceTimestamp: self.referenceTimestamp)
 
-        func makeChatListItem(
-            peer: EnginePeer,
-            author: EnginePeer,
-            timestamp: Int32,
-            text: String,
-            isPinned: Bool = false,
-            presenceTimestamp: Int32? = nil,
-            hasInputActivity: Bool = false,
-            unreadCount: Int32 = 0
-        ) -> ChatListItem {
-            return ChatListItem(
-                presentationData: chatListPresentationData,
-                context: self.context,
-                chatListLocation: .chatList(groupId: .root),
-                filterData: nil,
-                index: .chatList(EngineChatListIndex(pinningIndex: isPinned ? 0 : nil, messageIndex: EngineMessage.Index(id: EngineMessage.Id(peerId: peer.id, namespace: Namespaces.Message.Cloud, id: 0), timestamp: timestamp))),
-                content: .peer(ChatListItemContent.PeerData(
-                    messages: [
-                        EngineMessage(
-                            stableId: 0,
-                            stableVersion: 0,
-                            id: EngineMessage.Id(peerId: peer.id, namespace: Namespaces.Message.Cloud, id: 0),
-                            globallyUniqueId: nil,
-                            groupingKey: nil,
-                            groupInfo: nil,
-                            threadId: nil,
-                            timestamp: timestamp,
-                            flags: author.id == peer.id ? [.Incoming] : [],
-                            tags: [],
-                            globalTags: [],
-                            localTags: [],
-                            customTags: [],
-                            forwardInfo: nil,
-                            author: author,
-                            text: text,
-                            attributes: [],
-                            media: [],
-                            peers: [:],
-                            associatedMessages: [:],
-                            associatedMessageIds: [],
-                            associatedMedia: [:],
-                            associatedThreadInfo: nil,
-                            associatedStories: [:]
-                        )
-                    ],
-                    peer: EngineRenderedPeer(peer: peer),
-                    threadInfo: nil,
-                    combinedReadState: EnginePeerReadCounters(incomingReadId: 1000, outgoingReadId: 1000, count: unreadCount, markedUnread: false),
-                    isRemovedFromTotalUnreadCount: false,
-                    presence: presenceTimestamp.flatMap { presenceTimestamp in
-                        EnginePeer.Presence(status: .present(until: presenceTimestamp + 1000), lastActivity: presenceTimestamp)
-                    },
-                    hasUnseenMentions: false,
-                    hasUnseenReactions: false,
-                    hasUnseenPollVotes: false,
-                    draftState: nil,
-                    mediaDraftContentType: nil,
-                    inputActivities: hasInputActivity ? [(author, .typingText)] : [],
-                    promoInfo: nil,
-                    ignoreUnreadBadge: false,
-                    displayAsMessage: false,
-                    hasFailedMessages: false,
-                    forumTopicData: nil,
-                    topForumTopicItems: [],
-                    autoremoveTimeout: nil,
-                    storyState: nil,
-                    requiresPremiumForMessaging: false,
-                    displayAsTopicList: false,
-                    tags: []
-                )),
-                editing: false,
-                hasActiveRevealControls: false,
-                selected: false,
-                header: nil,
-                enabledContextActions: nil,
-                hiddenOffset: false,
-                interaction: interaction
-            )
-        }
-
-        let chatListPresentationData = ChatListPresentationData(theme: self.previewTheme, fontSize: self.presentationData.listsFontSize, strings: self.presentationData.strings, dateTimeFormat: self.presentationData.dateTimeFormat, nameSortOrder: self.presentationData.nameSortOrder, nameDisplayOrder: self.presentationData.nameDisplayOrder, disableAnimations: true)
-
-        let selfPeer: EnginePeer = .user(TelegramUser(id: self.context.account.peerId, accessHash: nil, firstName: nil, lastName: nil, username: nil, phone: nil, photo: [], botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, subscriberCount: nil, verificationIconFileId: nil))
-        let peer1: EnginePeer = .user(TelegramUser(id: EnginePeer.Id(namespace: Namespaces.Peer.CloudUser, id: EnginePeer.Id.Id._internalFromInt64Value(1)), accessHash: nil, firstName: self.presentationData.strings.Appearance_ThemePreview_ChatList_1_Name, lastName: nil, username: nil, phone: nil, photo: [], botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, subscriberCount: nil, verificationIconFileId: nil))
-        let peer2: EnginePeer = .user(TelegramUser(id: EnginePeer.Id(namespace: Namespaces.Peer.CloudUser, id: EnginePeer.Id.Id._internalFromInt64Value(2)), accessHash: nil, firstName: self.presentationData.strings.Appearance_ThemePreview_ChatList_2_Name, lastName: nil, username: nil, phone: nil, photo: [], botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, subscriberCount: nil, verificationIconFileId: nil))
-        let peer3: EnginePeer = .channel(TelegramChannel(id: EnginePeer.Id(namespace: Namespaces.Peer.CloudChannel, id: EnginePeer.Id.Id._internalFromInt64Value(3)), accessHash: nil, title: self.presentationData.strings.Appearance_ThemePreview_ChatList_3_Name, username: nil, photo: [], creationDate: 0, version: 0, participationStatus: .member, info: .group(.init(flags: [])), flags: [], restrictionInfo: nil, adminRights: nil, bannedRights: nil, defaultBannedRights: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, emojiStatus: nil, approximateBoostLevel: nil, subscriptionUntilDate: nil, verificationIconFileId: nil, sendPaidMessageStars: nil, linkedMonoforumId: nil))
-        let peer3Author: EnginePeer = .user(TelegramUser(id: EnginePeer.Id(namespace: Namespaces.Peer.CloudUser, id: EnginePeer.Id.Id._internalFromInt64Value(4)), accessHash: nil, firstName: self.presentationData.strings.Appearance_ThemePreview_ChatList_3_AuthorName, lastName: nil, username: nil, phone: nil, photo: [], botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, subscriberCount: nil, verificationIconFileId: nil))
-        let peer4: EnginePeer = .user(TelegramUser(id: EnginePeer.Id(namespace: Namespaces.Peer.CloudUser, id: EnginePeer.Id.Id._internalFromInt64Value(4)), accessHash: nil, firstName: self.presentationData.strings.Appearance_ThemePreview_ChatList_4_Name, lastName: nil, username: nil, phone: nil, photo: [], botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, subscriberCount: nil, verificationIconFileId: nil))
-        let peer5: EnginePeer = .channel(TelegramChannel(id: EnginePeer.Id(namespace: Namespaces.Peer.CloudChannel, id: EnginePeer.Id.Id._internalFromInt64Value(5)), accessHash: nil, title: self.presentationData.strings.Appearance_ThemePreview_ChatList_5_Name, username: nil, photo: [], creationDate: 0, version: 0, participationStatus: .member, info: .broadcast(.init(flags: [])), flags: [], restrictionInfo: nil, adminRights: nil, bannedRights: nil, defaultBannedRights: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, emojiStatus: nil, approximateBoostLevel: nil, subscriptionUntilDate: nil, verificationIconFileId: nil, sendPaidMessageStars: nil, linkedMonoforumId: nil))
-        let peer6: EnginePeer = .user(TelegramUser(id: EnginePeer.Id(namespace: Namespaces.Peer.SecretChat, id: EnginePeer.Id.Id._internalFromInt64Value(5)), accessHash: nil, firstName: self.presentationData.strings.Appearance_ThemePreview_ChatList_6_Name, lastName: nil, username: nil, phone: nil, photo: [], botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, subscriberCount: nil, verificationIconFileId: nil))
-        let peer7: EnginePeer = .user(TelegramUser(id: EnginePeer.Id(namespace: Namespaces.Peer.CloudUser, id: EnginePeer.Id.Id._internalFromInt64Value(6)), accessHash: nil, firstName: self.presentationData.strings.Appearance_ThemePreview_ChatList_7_Name, lastName: nil, username: nil, phone: nil, photo: [], botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, subscriberCount: nil, verificationIconFileId: nil))
-        
-        let timestamp = self.referenceTimestamp
-        
-        let timestamp1 = timestamp + 120
-        items.append(makeChatListItem(
-            peer: peer1,
-            author: selfPeer,
-            timestamp: timestamp1,
-            text: self.presentationData.strings.Appearance_ThemePreview_ChatList_1_Text
-        ))
-        
-        let presenceTimestamp = Int32(CFAbsoluteTimeGetCurrent() + NSTimeIntervalSince1970 + 60 * 60)
-        let timestamp2 = timestamp + 3660
-        items.append(makeChatListItem(
-            peer: peer2,
-            author: peer2,
-            timestamp: timestamp2,
-            text: "",
-            presenceTimestamp: presenceTimestamp,
-            hasInputActivity: true
-        ))
-        
-        let timestamp3 = timestamp + 3200
-        items.append(makeChatListItem(
-            peer: peer3,
-            author: peer3Author,
-            timestamp: timestamp3,
-            text: self.presentationData.strings.Appearance_ThemePreview_ChatList_3_Text
-        ))
-        
-        let timestamp4 = timestamp + 3000
-        items.append(makeChatListItem(
-            peer: peer4,
-            author: peer4,
-            timestamp: timestamp4,
-            text: self.presentationData.strings.Appearance_ThemePreview_ChatList_4_Text
-        ))
-        
-        let timestamp5 = timestamp + 1000
-        items.append(makeChatListItem(
-            peer: peer5,
-            author: peer5,
-            timestamp: timestamp5,
-            text: self.presentationData.strings.Appearance_ThemePreview_ChatList_5_Text
-        ))
-
-        items.append(makeChatListItem(
-            peer: peer6,
-            author: peer6,
-            timestamp: timestamp - 360,
-            text: self.presentationData.strings.Appearance_ThemePreview_ChatList_6_Text
-        ))
-
-        items.append(makeChatListItem(
-            peer: peer7,
-            author: peer6,
-            timestamp: timestamp - 420,
-            text: self.presentationData.strings.Appearance_ThemePreview_ChatList_7_Text
-        ))
-        
         let width: CGFloat
         if case .regular = layout.metrics.widthClass {
             width = layout.size.width / 2.0
@@ -758,4 +589,190 @@ final class ThemePreviewControllerNode: ASDisplayNode, ASScrollViewDelegate {
         self.pageControlBackgroundNode.frame = CGRect(x: pageControlFrame.minX - 7.0, y: pageControlFrame.minY - 7.0, width: pageControlFrame.width + 14.0, height: 21.0)
         transition.updateFrame(node: self.maskNode, frame: CGRect(x: 0.0, y: layout.size.height - toolbarHeight - 80.0, width: bounds.width, height: 80.0))
     }
+}
+
+/// The sample rows rendered by Telegram's theme screen and the exteraGram appearance preview.
+public func makeAppearanceChatListPreviewItems(
+    context: AccountContext,
+    presentation: PresentationData,
+    theme: PresentationTheme,
+    animationCache: AnimationCache,
+    animationRenderer: MultiAnimationRenderer,
+    referenceTimestamp: Int32,
+    groupUnreadCount: Int32 = 0
+) -> [ChatListItem] {
+    var items: [ChatListItem] = []
+
+    let interaction = ChatListNodeInteraction(context: context, animationCache: animationCache, animationRenderer: animationRenderer, activateSearch: {}, peerSelected: { _, _, _, _, _ in }, disabledPeerSelected: { _, _, _ in }, togglePeerSelected: { _, _ in }, togglePeersSelection: { _, _ in }, additionalCategorySelected: { _ in
+    }, messageSelected: { _, _, _, _ in}, groupSelected: { _ in }, addContact: { _ in }, setPeerIdWithRevealedOptions: { _, _ in }, setItemPinned: { _, _ in }, setPeerMuted: { _, _ in }, setPeerThreadMuted: { _, _, _ in }, deletePeer: { _, _ in }, deletePeerThread: { _, _ in }, setPeerThreadStopped: { _, _, _ in }, setPeerThreadPinned: { _, _, _ in }, setPeerThreadHidden: { _, _, _ in }, updatePeerGrouping: { _, _ in }, togglePeerMarkedUnread: { _, _ in}, toggleArchivedFolderHiddenByDefault: {}, toggleThreadsSelection: { _, _ in }, hidePsa: { _ in
+    }, activateChatPreview: { _, _, _, gesture, _ in
+        gesture?.cancel()
+    }, present: { _ in
+    }, openForumThread: { _, _ in }, openStorageManagement: {}, openPasswordSetup: {}, openPremiumIntro: {}, openPremiumGift: { _, _ in }, openPremiumManagement: {}, openActiveSessions: {
+    }, openBirthdaySetup: {
+    }, performActiveSessionAction: { _, _ in
+    }, performBotConnectionReviewAction: { _, _ in
+    }, openChatFolderUpdates: {}, hideChatFolderUpdates: {
+    }, openStories: { _, _ in
+    }, openStarsTopup: { _ in
+    }, editPeer: { _ in
+    }, openWebApp: { _ in
+    }, openPhotoSetup: {
+    }, openAdInfo: { _, _ in
+    }, openAccountFreezeInfo: {
+    }, openUrl: { _ in
+    })
+
+    func makeChatListItem(
+        peer: EnginePeer,
+        author: EnginePeer,
+        timestamp: Int32,
+        text: String,
+        isPinned: Bool = false,
+        presenceTimestamp: Int32? = nil,
+        hasInputActivity: Bool = false,
+        unreadCount: Int32 = 0
+    ) -> ChatListItem {
+        return ChatListItem(
+            presentationData: chatListPresentationData,
+            context: context,
+            chatListLocation: .chatList(groupId: .root),
+            filterData: nil,
+            index: .chatList(EngineChatListIndex(pinningIndex: isPinned ? 0 : nil, messageIndex: EngineMessage.Index(id: EngineMessage.Id(peerId: peer.id, namespace: Namespaces.Message.Cloud, id: 0), timestamp: timestamp))),
+            content: .peer(ChatListItemContent.PeerData(
+                messages: [
+                    EngineMessage(
+                        stableId: 0,
+                        stableVersion: 0,
+                        id: EngineMessage.Id(peerId: peer.id, namespace: Namespaces.Message.Cloud, id: 0),
+                        globallyUniqueId: nil,
+                        groupingKey: nil,
+                        groupInfo: nil,
+                        threadId: nil,
+                        timestamp: timestamp,
+                        flags: author.id == peer.id ? [.Incoming] : [],
+                        tags: [],
+                        globalTags: [],
+                        localTags: [],
+                        customTags: [],
+                        forwardInfo: nil,
+                        author: author,
+                        text: text,
+                        attributes: [],
+                        media: [],
+                        peers: [:],
+                        associatedMessages: [:],
+                        associatedMessageIds: [],
+                        associatedMedia: [:],
+                        associatedThreadInfo: nil,
+                        associatedStories: [:]
+                    )
+                ],
+                peer: EngineRenderedPeer(peer: peer),
+                threadInfo: nil,
+                combinedReadState: EnginePeerReadCounters(incomingReadId: 1000, outgoingReadId: 1000, count: unreadCount, markedUnread: false),
+                isRemovedFromTotalUnreadCount: false,
+                presence: presenceTimestamp.flatMap { presenceTimestamp in
+                    EnginePeer.Presence(status: .present(until: presenceTimestamp + 1000), lastActivity: presenceTimestamp)
+                },
+                hasUnseenMentions: false,
+                hasUnseenReactions: false,
+                hasUnseenPollVotes: false,
+                draftState: nil,
+                mediaDraftContentType: nil,
+                inputActivities: hasInputActivity ? [(author, .typingText)] : [],
+                promoInfo: nil,
+                ignoreUnreadBadge: false,
+                displayAsMessage: false,
+                hasFailedMessages: false,
+                forumTopicData: nil,
+                topForumTopicItems: [],
+                autoremoveTimeout: nil,
+                storyState: nil,
+                requiresPremiumForMessaging: false,
+                displayAsTopicList: false,
+                tags: []
+            )),
+            editing: false,
+            hasActiveRevealControls: false,
+            selected: false,
+            header: nil,
+            enabledContextActions: nil,
+            hiddenOffset: false,
+            interaction: interaction
+        )
+    }
+
+    let chatListPresentationData = ChatListPresentationData(theme: theme, fontSize: presentation.listsFontSize, strings: presentation.strings, dateTimeFormat: presentation.dateTimeFormat, nameSortOrder: presentation.nameSortOrder, nameDisplayOrder: presentation.nameDisplayOrder, disableAnimations: true)
+
+    let selfPeer: EnginePeer = .user(TelegramUser(id: context.account.peerId, accessHash: nil, firstName: nil, lastName: nil, username: nil, phone: nil, photo: [], botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, subscriberCount: nil, verificationIconFileId: nil))
+    let peer1: EnginePeer = .user(TelegramUser(id: EnginePeer.Id(namespace: Namespaces.Peer.CloudUser, id: EnginePeer.Id.Id._internalFromInt64Value(1)), accessHash: nil, firstName: presentation.strings.Appearance_ThemePreview_ChatList_1_Name, lastName: nil, username: nil, phone: nil, photo: [], botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, subscriberCount: nil, verificationIconFileId: nil))
+    let peer2: EnginePeer = .user(TelegramUser(id: EnginePeer.Id(namespace: Namespaces.Peer.CloudUser, id: EnginePeer.Id.Id._internalFromInt64Value(2)), accessHash: nil, firstName: presentation.strings.Appearance_ThemePreview_ChatList_2_Name, lastName: nil, username: nil, phone: nil, photo: [], botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, subscriberCount: nil, verificationIconFileId: nil))
+    let peer3: EnginePeer = .channel(TelegramChannel(id: EnginePeer.Id(namespace: Namespaces.Peer.CloudChannel, id: EnginePeer.Id.Id._internalFromInt64Value(3)), accessHash: nil, title: presentation.strings.Appearance_ThemePreview_ChatList_3_Name, username: nil, photo: [], creationDate: 0, version: 0, participationStatus: .member, info: .group(.init(flags: [])), flags: [], restrictionInfo: nil, adminRights: nil, bannedRights: nil, defaultBannedRights: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, emojiStatus: nil, approximateBoostLevel: nil, subscriptionUntilDate: nil, verificationIconFileId: nil, sendPaidMessageStars: nil, linkedMonoforumId: nil))
+    let peer3Author: EnginePeer = .user(TelegramUser(id: EnginePeer.Id(namespace: Namespaces.Peer.CloudUser, id: EnginePeer.Id.Id._internalFromInt64Value(4)), accessHash: nil, firstName: presentation.strings.Appearance_ThemePreview_ChatList_3_AuthorName, lastName: nil, username: nil, phone: nil, photo: [], botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, subscriberCount: nil, verificationIconFileId: nil))
+    let peer4: EnginePeer = .user(TelegramUser(id: EnginePeer.Id(namespace: Namespaces.Peer.CloudUser, id: EnginePeer.Id.Id._internalFromInt64Value(4)), accessHash: nil, firstName: presentation.strings.Appearance_ThemePreview_ChatList_4_Name, lastName: nil, username: nil, phone: nil, photo: [], botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, subscriberCount: nil, verificationIconFileId: nil))
+    let peer5: EnginePeer = .channel(TelegramChannel(id: EnginePeer.Id(namespace: Namespaces.Peer.CloudChannel, id: EnginePeer.Id.Id._internalFromInt64Value(5)), accessHash: nil, title: presentation.strings.Appearance_ThemePreview_ChatList_5_Name, username: nil, photo: [], creationDate: 0, version: 0, participationStatus: .member, info: .broadcast(.init(flags: [])), flags: [], restrictionInfo: nil, adminRights: nil, bannedRights: nil, defaultBannedRights: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, emojiStatus: nil, approximateBoostLevel: nil, subscriptionUntilDate: nil, verificationIconFileId: nil, sendPaidMessageStars: nil, linkedMonoforumId: nil))
+    let peer6: EnginePeer = .user(TelegramUser(id: EnginePeer.Id(namespace: Namespaces.Peer.SecretChat, id: EnginePeer.Id.Id._internalFromInt64Value(5)), accessHash: nil, firstName: presentation.strings.Appearance_ThemePreview_ChatList_6_Name, lastName: nil, username: nil, phone: nil, photo: [], botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, subscriberCount: nil, verificationIconFileId: nil))
+    let peer7: EnginePeer = .user(TelegramUser(id: EnginePeer.Id(namespace: Namespaces.Peer.CloudUser, id: EnginePeer.Id.Id._internalFromInt64Value(6)), accessHash: nil, firstName: presentation.strings.Appearance_ThemePreview_ChatList_7_Name, lastName: nil, username: nil, phone: nil, photo: [], botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, subscriberCount: nil, verificationIconFileId: nil))
+
+    let timestamp = referenceTimestamp
+
+    let timestamp1 = timestamp + 120
+    items.append(makeChatListItem(
+        peer: peer1,
+        author: selfPeer,
+        timestamp: timestamp1,
+        text: presentation.strings.Appearance_ThemePreview_ChatList_1_Text
+    ))
+
+    let presenceTimestamp = Int32(CFAbsoluteTimeGetCurrent() + NSTimeIntervalSince1970 + 60 * 60)
+    let timestamp2 = timestamp + 3660
+    items.append(makeChatListItem(
+        peer: peer2,
+        author: peer2,
+        timestamp: timestamp2,
+        text: "",
+        presenceTimestamp: presenceTimestamp,
+        hasInputActivity: true
+    ))
+
+    let timestamp3 = timestamp + 3200
+    items.append(makeChatListItem(
+        peer: peer3,
+        author: peer3Author,
+        timestamp: timestamp3,
+        text: presentation.strings.Appearance_ThemePreview_ChatList_3_Text,
+        unreadCount: groupUnreadCount
+    ))
+
+    let timestamp4 = timestamp + 3000
+    items.append(makeChatListItem(
+        peer: peer4,
+        author: peer4,
+        timestamp: timestamp4,
+        text: presentation.strings.Appearance_ThemePreview_ChatList_4_Text
+    ))
+
+    let timestamp5 = timestamp + 1000
+    items.append(makeChatListItem(
+        peer: peer5,
+        author: peer5,
+        timestamp: timestamp5,
+        text: presentation.strings.Appearance_ThemePreview_ChatList_5_Text
+    ))
+
+    items.append(makeChatListItem(
+        peer: peer6,
+        author: peer6,
+        timestamp: timestamp - 360,
+        text: presentation.strings.Appearance_ThemePreview_ChatList_6_Text
+    ))
+
+    items.append(makeChatListItem(
+        peer: peer7,
+        author: peer6,
+        timestamp: timestamp - 420,
+        text: presentation.strings.Appearance_ThemePreview_ChatList_7_Text
+    ))
+    return items
 }

@@ -1,3 +1,4 @@
+import ExteraSettings
 import Foundation
 import UIKit
 import AsyncDisplayKit
@@ -76,6 +77,15 @@ public enum ItemListStyle {
 public enum ItemListSystemStyle {
     case glass
     case legacy
+
+    static func forSection(_ style: ItemListStyle, override: Self?) -> Self {
+        if let override { return override }
+        guard style == .blocks else { return .legacy }
+        switch ExteraSettingsStore.shared.value(for: ExteraPreferences.interfaceStyle) {
+        case .telegram, .classic: return .legacy
+        case .liquidGlass: return .glass
+        }
+    }
 }
 
 open class ItemListToolbarItem {

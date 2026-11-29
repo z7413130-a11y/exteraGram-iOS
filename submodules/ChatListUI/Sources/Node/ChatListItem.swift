@@ -2295,8 +2295,19 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
     override public func setHighlighted(_ highlighted: Bool, at point: CGPoint, animated: Bool) {
         super.setHighlighted(highlighted, at: point, animated: animated)
         
+        if self.isHighlighted != highlighted, !UIAccessibility.isReduceMotionEnabled,
+           ExteraSettingsStore.shared.value(for: ExteraPreferences.gooeyAvatarAnimation) {
+            let frame = self.avatarNode.frame
+            if !highlighted || frame.insetBy(dx: -6, dy: -6).contains(point) {
+                let transform = highlighted ? CATransform3DMakeScale(0.94, 0.94, 1) : CATransform3DIdentity
+                let motion = ExteraMotion().forTarget(.chatOpen)
+                motion.animate(duration: highlighted ? 0.16 : 0.25, {
+                    self.avatarNode.transform = transform
+                })
+            }
+        }
         self.isHighlighted = highlighted
-        
+
         self.updateIsHighlighted(transition: (animated && !highlighted) ? .animated(duration: 0.3, curve: .easeInOut) : .immediate)
     }
     

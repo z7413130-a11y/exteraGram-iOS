@@ -1,3 +1,4 @@
+import ExteraSettings
 import Foundation
 import UIKit
 import AsyncDisplayKit
@@ -45,6 +46,12 @@ public enum AvatarNodeClipStyle: Equatable {
     case roundedRect
     case customRadius(CGFloat)
     case bubble
+}
+
+private func exteraAvatarClipStyle(_ style: AvatarNodeClipStyle, allowOverride: Bool) -> AvatarNodeClipStyle {
+    guard allowOverride, style == .round else { return style }
+    let fraction = ExteraAppearance.avatarCornerFraction
+    return fraction == 0.5 ? .round : .customRadius(fraction)
 }
 
 public final class AvatarNodeParameters: NSObject {
@@ -1005,6 +1012,7 @@ public final class AvatarNode: ASDisplayNode {
             displayDimensions: CGSize = CGSize(width: 60.0, height: 60.0),
             storeUnrounded: Bool = false
         ) {
+            let clipStyle = exteraAvatarClipStyle(clipStyle, allowOverride: overrideImage == nil)
             let smallProfileImage = peer?.smallProfileImage
             let params = Params(
                 peerId: peer?.id,
@@ -1092,6 +1100,7 @@ public final class AvatarNode: ASDisplayNode {
             let representation = resolved.representation
             let icon = resolved.icon
             
+            let clipStyle = exteraAvatarClipStyle(clipStyle, allowOverride: overrideImage == nil)
             let updatedState: AvatarNodeState = avatarNodePeerState(peer: peer, representation: representation, clipStyle: clipStyle, cutoutRect: cutoutRect)
             if updatedState != self.state || overrideImage != self.overrideImage || theme !== self.theme {
                 self.state = updatedState
