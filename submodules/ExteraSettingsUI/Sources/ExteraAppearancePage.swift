@@ -40,7 +40,7 @@ enum ExteraAppearancePage: Int, CaseIterable {
         }
     }
 
-    private static let icons: [ExteraAppearancePage: UIImage] = {
+    private static let pageIcons: [ExteraAppearancePage: UIImage] = {
         let symbols: [(ExteraAppearancePage, String, UIColor)] = [
             (.avatars, "person.crop.circle", UIColor(rgb: 0x6257C8)),
             (.chatList, "bubble.left.and.bubble.right", UIColor(rgb: 0x2672C9)),
@@ -72,7 +72,7 @@ enum ExteraAppearancePage: Int, CaseIterable {
         return icons
     }()
 
-    var icon: UIImage? { Self.icons[self] }
+    var icon: UIImage? { Self.pageIcons[self] }
 
     func preview(store: ExteraSettingsStore, strings: ExteraStrings) -> ExteraLivePreview? {
         switch self {
